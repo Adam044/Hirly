@@ -641,6 +641,9 @@
                     <!-- Action Bar -->
                     <div class="flex flex-wrap items-center gap-3 border-b border-white/5 pb-6">
                         <div class="flex gap-2">
+                            <a id="reviewApplicantBtn" target="_blank" rel="noopener noreferrer" class="bg-blue-600/10 text-blue-300 border border-blue-500/20 hover:bg-blue-600/20 px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                                <i class="fas fa-user-check"></i> Review Applicant
+                            </a>
                             <button onclick="openDeepReport()" class="bg-emerald-600/10 text-emerald-400 border border-emerald-600/20 hover:bg-emerald-600/20 px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
                                 <i class="fas fa-file-contract"></i> Dossier
                             </button>
@@ -735,27 +738,27 @@
 
     <!-- WELCOME OVERLAY -->
     <!-- WELCOME OVERLAY -->
-    <div id="welcomeOverlay" class="fixed inset-0 z-[80] hidden bg-black/90 backdrop-blur-xl flex items-center justify-center p-6">
-        <div class="w-full max-w-2xl bg-slate-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden relative">
+    <div id="welcomeOverlay" class="fixed inset-0 z-[80] hidden bg-black/90 backdrop-blur-xl flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-6">
+        <div class="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] bg-slate-900 border border-white/10 rounded-2xl sm:rounded-3xl shadow-2xl overflow-y-auto relative my-auto">
             <!-- Decorative Background -->
             <div class="absolute inset-0 bg-gradient-to-br from-blue-600/10 via-transparent to-purple-600/10 pointer-events-none"></div>
             
-            <button onclick="document.getElementById('welcomeOverlay').classList.add('hidden')" class="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white transition z-20">
+            <button aria-label="Close introduction" onclick="document.getElementById('welcomeOverlay').classList.add('hidden')" class="sticky top-3 float-right mr-3 mt-3 sm:top-4 sm:mr-4 sm:mt-4 w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white transition z-20">
                 <i class="fas fa-times"></i>
             </button>
 
-            <div class="p-10 relative z-10">
-                <div class="flex flex-col items-center text-center mb-10">
-                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center text-white text-4xl shadow-2xl shadow-blue-500/20 mb-6 animate-bounce-subtle">
+            <div class="p-5 pt-14 sm:p-8 sm:pt-16 md:p-10 md:pt-16 relative z-10">
+                <div class="flex flex-col items-center text-center mb-7 sm:mb-10">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center text-white text-3xl sm:text-4xl shadow-2xl shadow-blue-500/20 mb-5 sm:mb-6 animate-bounce-subtle">
                         <i class="fas fa-sparkles"></i>
                     </div>
                     <h2 class="text-3xl font-bold text-white heading-font mb-2">Welcome to Hirly Pilot</h2>
                     <p class="text-slate-400 max-w-md">Let's set up your AI co-pilot to ensure your candidate analysis is precise, fair, and aligned with your team's goals.</p>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6 mb-10">
-                    <div class="flex items-start gap-4 p-5 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-blue-500/30 transition-colors group">
-                        <div class="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 shrink-0 group-hover:scale-110 transition-transform">
+                <div class="grid grid-cols-1 gap-3 sm:gap-4 mb-7 sm:mb-10">
+                    <div class="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-blue-500/30 transition-colors group">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 shrink-0 group-hover:scale-110 transition-transform">
                             <i class="fas fa-microchip"></i>
                         </div>
                         <div>
@@ -764,8 +767,8 @@
                         </div>
                     </div>
                     
-                    <div class="flex items-start gap-4 p-5 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-emerald-500/30 transition-colors group">
-                        <div class="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0 group-hover:scale-110 transition-transform">
+                    <div class="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-emerald-500/30 transition-colors group">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0 group-hover:scale-110 transition-transform">
                             <i class="fas fa-vial"></i>
                         </div>
                         <div>
@@ -774,8 +777,8 @@
                         </div>
                     </div>
 
-                    <div class="flex items-start gap-4 p-5 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-purple-500/30 transition-colors group">
-                        <div class="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 shrink-0 group-hover:scale-110 transition-transform">
+                    <div class="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-purple-500/30 transition-colors group">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 shrink-0 group-hover:scale-110 transition-transform">
                             <i class="fas fa-bolt"></i>
                         </div>
                         <div>
@@ -785,8 +788,8 @@
                     </div>
                 </div>
 
-                <div class="flex flex-col gap-4">
-                    <button id="welcomeStartBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-2xl font-bold shadow-xl shadow-blue-600/20 transition transform hover:-translate-y-1 active:scale-95">
+                <div class="flex flex-col gap-3 sm:gap-4">
+                    <button id="welcomeStartBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 sm:py-4 rounded-2xl font-bold shadow-xl shadow-blue-600/20 transition transform hover:-translate-y-1 active:scale-95">
                         Begin Guided Calibration
                     </button>
                     <p class="text-center text-xs text-slate-500">Takes about 2 minutes. Can be recalibrated anytime.</p>
@@ -1447,17 +1450,16 @@
             updateWorkflowIndicators();
             updateWorkflowButtons();
             
-            const params = new URLSearchParams(window.location.search);
-            const forceGuide = params.get('guide') === '1';
             const welcomeSeen = localStorage.getItem('aiWelcomeSeen');
             const dossierConfirmed = localStorage.getItem('jobDossierConfirmed');
+            const analyzedCount = candidates.filter(candidate => candidate.match_score > 0).length;
             
-            // Auto-trigger flow
-            if(forceGuide || !welcomeSeen) {
-                document.getElementById('welcomeOverlay').classList.remove('hidden');
-            } else if (!dossierConfirmed) {
-                // Welcome seen but dossier not confirmed -> Jump straight to dossier modal
-                openGuidedStart();
+            if (analyzedCount === 0) {
+                if (!welcomeSeen) {
+                    document.getElementById('welcomeOverlay').classList.remove('hidden');
+                } else if (!dossierConfirmed) {
+                    openGuidedStart();
+                }
             }
             
             document.getElementById('welcomeStartBtn').onclick = () => startGuidedJourney();
@@ -1666,7 +1668,7 @@
             const confirmed = localStorage.getItem('jobDossierConfirmed');
             const analyzedCount = candidates.filter(c => c.match_score > 0).length;
             
-            if (!confirmed) {
+            if (analyzedCount === 0 && !confirmed) {
                 content.innerHTML = `
                     <div class="w-20 h-20 rounded-2xl bg-blue-600/20 flex items-center justify-center text-blue-400 mb-6 mx-auto animate-bounce-subtle">
                         <i class="fas fa-clipboard-check text-3xl"></i>
@@ -2220,6 +2222,17 @@
             safeSetText('detailName', `${c.first_name} ${c.last_name}`);
             safeSetText('detailRole', c.profession || 'N/A');
             safeSetText('detailLoc', c.location || 'Remote');
+            const reviewApplicantBtn = document.getElementById('reviewApplicantBtn');
+            if (reviewApplicantBtn) {
+                const params = new URLSearchParams({
+                    job_id: currentJobId,
+                    application_id: c.id
+                });
+                if (new URLSearchParams(window.location.search).get('mode') === 'direct') {
+                    params.set('mode', 'direct');
+                }
+                reviewApplicantBtn.href = `/applicants.html?${params.toString()}`;
+            }
             
             // Headline logic
             const headline = c.headline && c.headline.length > 5 ? c.headline : (c.summary ? c.summary.substring(0, 60) + "..." : "Pending Analysis...");

@@ -95,6 +95,7 @@ const {
     sendEmployerLeadOTPEmail,
     sendApplicationAcceptedEmail,
     sendApplicationRejectedEmail,
+    sendApplicationInterviewScheduledEmail,
     sendJobOfferEmail,
     sendManualJobAlerts,
     sendEmailCampaign,
@@ -1491,6 +1492,7 @@ registerApplicationsRoutes(app, pool, {
     upload,
     sendApplicationAcceptedEmail,
     sendApplicationRejectedEmail,
+    sendApplicationInterviewScheduledEmail,
     handleValidationErrors
 });
 

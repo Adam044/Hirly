@@ -480,12 +480,6 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
                                     "" // Reserved for future HTML reports
                                 ]);
 
-                                // 3. Update application status if it was 'pending'
-                                await clientLocalSave.query(`
-                                    UPDATE applications SET status = 'viewed' 
-                                    WHERE id = $1 AND status = 'pending'
-                                `, [app.application_id]);
-
                             } else {
                                 throw new Error("AI Engine returned empty analysis");
                             }

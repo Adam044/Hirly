@@ -179,10 +179,21 @@ module.exports = function registerInterviewRoutes(app, pool, { isAuthenticated, 
       await client.query(`UPDATE applications SET status = 'interviewing' WHERE id = $1`, [applicationId]);
       
       // 6. Send Invitation Email
-      const link = `${process.env.APP_BASE_URL}/interview.html?token=${token}`;
-      await sendInterviewInviteEmail(row.professional_email, row.job_title, link, employerId, { expiresAt });
+      const appBaseUrl = process.env.APP_BASE_URL || process.env.BASE_URL || 'https://hirly.net';
+      const link = `${appBaseUrl}/interview.html?token=${token}`;
+      const emailResult = await sendInterviewInviteEmail(row.professional_email, row.job_title, link, employerId, { expiresAt });
+      if (!emailResult.success) {
+          logger.warn(`Interview ${row.application_id} was created, but the invitation email failed: ${emailResult.error}`);
+      }
       
-      res.json({ success: true, link, message: "Interview initiated successfully." });
+      res.json({
+          success: true,
+          emailSent: emailResult.success,
+          link,
+          message: emailResult.success
+              ? "Interview initiated successfully."
+              : "Interview was created, but the invitation email could not be sent."
+      });
 
     } catch (e) { 
         logger.error("Initiate Error:", e);

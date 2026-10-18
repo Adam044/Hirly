@@ -20,7 +20,7 @@ function generateEmailHtmlWrapperRTL(subject, mainContentHtml, appBaseUrl = proc
                 .container { max-width: 600px; margin: 20px auto; padding: 40px; background-color: #ffffff; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
                 .header { text-align: center; margin-bottom: 40px; padding-bottom: 30px; border-bottom: 1px solid #f1f5f9; }
                 .logo-img { height: 75px; width: auto; }
-                .content { text-align: right; }
+                .content { text-align: right; direction: rtl; unicode-bidi: plaintext; }
                 .footer { margin-top: 50px; padding-top: 30px; border-top: 1px solid #f1f5f9; text-align: center; }
                 .footer-brand { font-size: 18px; font-weight: 700; color: #1e293b; margin-bottom: 10px; display: block; }
                 .footer-links { margin: 20px 0; }
@@ -36,7 +36,7 @@ function generateEmailHtmlWrapperRTL(subject, mainContentHtml, appBaseUrl = proc
                 <div class="header">
                     <img src="${logoUrl}" alt="Hirly Logo" class="logo-img">
                 </div>
-                <div class="content">
+                <div class="content" dir="rtl" style="text-align:right; direction:rtl; unicode-bidi:plaintext;">
                     ${mainContentHtml}
                 </div>
                 <div class="footer">
@@ -92,7 +92,7 @@ function generateEmailHtmlWrapperLTR(subject, mainContentHtml, appBaseUrl = 'htt
                 .container { max-width: 600px; margin: 20px auto; padding: 40px; background-color: #ffffff; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
                 .header { text-align: center; margin-bottom: 40px; padding-bottom: 30px; border-bottom: 1px solid #f1f5f9; }
                 .logo-img { height: 75px; width: auto; }
-                .content { text-align: left; }
+                .content { text-align: left; direction: ltr; unicode-bidi: plaintext; }
                 .footer { margin-top: 50px; padding-top: 30px; border-top: 1px solid #f1f5f9; text-align: center; }
                 .footer-brand { font-size: 18px; font-weight: 700; color: #1e293b; margin-bottom: 10px; display: block; }
                 .footer-links { margin: 20px 0; }
@@ -108,7 +108,7 @@ function generateEmailHtmlWrapperLTR(subject, mainContentHtml, appBaseUrl = 'htt
                 <div class="header">
                     <img src="${logoUrl}" alt="Hirly Logo" class="logo-img">
                 </div>
-                <div class="content">
+                <div class="content" dir="ltr" style="text-align:left; direction:ltr; unicode-bidi:plaintext;">
                     ${mainContentHtml}
                 </div>
                 <div class="footer">

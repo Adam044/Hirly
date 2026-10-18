@@ -147,6 +147,12 @@ async function initializeDatabaseSchema(pool) {
                 rejection_reason TEXT
             );
         `);
+        await client.query(`
+            ALTER TABLE applications
+            ADD COLUMN IF NOT EXISTS interview_at TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS interview_timezone TEXT,
+            ADD COLUMN IF NOT EXISTS interview_message TEXT;
+        `);
 
         // 6. Contracts Table
         await client.query(`

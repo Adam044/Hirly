@@ -13,6 +13,7 @@ const sendContactFormEmailTemplate = require('./emailTemplates/contactForm');
 const sendPasswordResetEmailTemplate = require('./emailTemplates/passwordReset');
 const sendApplicationAcceptedEmailTemplate = require('./emailTemplates/applicationAccepted');
 const sendApplicationRejectedEmailTemplate = require('./emailTemplates/applicationRejected');
+const sendApplicationInterviewScheduledEmailTemplate = require('./emailTemplates/applicationInterviewScheduled');
 const sendJobOfferEmailTemplate = require('./emailTemplates/jobOffer');
 const sendCompanyInviteEmailTemplate = require('./emailTemplates/companyInvite');
 const sendEmployerMarketingEmailTemplate = require('./emailTemplates/employerMarketing');
@@ -135,6 +136,25 @@ const logEmailSent = async (sender, recipient, subject) => {
     }
 };
 
+const htmlToPlainText = (html) => html
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\r/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+
 // Smart Transporter Wrapper
 const smartTransporter = {
     sendMail: async (mailOptions) => {
@@ -144,6 +164,9 @@ const smartTransporter = {
         if (!mailOptions.from || mailOptions.from.includes(process.env.EMAIL_USER) || mailOptions.from.includes(process.env.AUTO_EMAIL_USER)) {
             const senderName = process.env.EMAIL_SENDER_NAME || 'Hirly';
             mailOptions.from = `"${senderName}" <${senderEmail}>`;
+        }
+        if (!mailOptions.text && typeof mailOptions.html === 'string') {
+            mailOptions.text = htmlToPlainText(mailOptions.html);
         }
         
         const result = await transporter.sendMail(mailOptions);
@@ -160,8 +183,9 @@ const transporter = smartTransporter;
 const autoTransporter = smartTransporter;
 
 async function sendInterviewCompletedEmail(to, jobTitle, candidateName) {
-    const { subject, html } = sendInterviewCompletedEmailTemplate(jobTitle, candidateName);
-    const mailOptions = { from: process.env.MAIL_FROM || process.env.EMAIL_USER, to, subject, html };
+    const appBaseUrl = process.env.APP_BASE_URL || process.env.BASE_URL || 'https://hirly.net';
+    const { subject, html, text } = sendInterviewCompletedEmailTemplate(jobTitle, candidateName, appBaseUrl);
+    const mailOptions = { from: process.env.EMAIL_USER, to, subject, text, html };
     await transporter.sendMail(mailOptions);
     return { success: true };
 }
@@ -739,11 +763,18 @@ async function sendCompanyInviteEmail(recipientEmails) {
 async function sendInterviewInviteEmail(recipientEmail, jobTitle, interviewLink, employerUserId, opts = {}) {
     try {
         const { expiresAt, durationMinutes, instructions } = opts || {};
-        const { subject, html } = sendInterviewInviteEmailTemplate(jobTitle, interviewLink, expiresAt, durationMinutes, instructions);
+        const appBaseUrl = process.env.APP_BASE_URL || process.env.BASE_URL || 'https://hirly.net';
+        const { subject, html, text } = sendInterviewInviteEmailTemplate(
+            jobTitle,
+            interviewLink,
+            { expiresAt, durationMinutes, instructions },
+            appBaseUrl
+        );
         const mailOptions = {
             from: process.env.EMAIL_USER,
             to: recipientEmail,
             subject,
+            text,
             html
         };
         await transporter.sendMail(mailOptions);
@@ -837,13 +868,14 @@ async function sendEmployerLeadOTPEmail(recipientEmail, otpCode, jobTitle) {
 async function sendApplicationAcceptedEmail(recipientEmail, recipientName, jobTitle) {
     try {
         logger.debug(`sendApplicationAcceptedEmail called for: ${recipientEmail}`);
-        const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:8080';
-        const { subject, html } = sendApplicationAcceptedEmailTemplate(recipientName, jobTitle, appBaseUrl);
+        const appBaseUrl = process.env.APP_BASE_URL || process.env.BASE_URL || 'https://hirly.net';
+        const { subject, html, text } = sendApplicationAcceptedEmailTemplate(recipientName, jobTitle, appBaseUrl);
         const mailOptions = {
             from: process.env.EMAIL_USER,
             to: recipientEmail,
             subject: subject,
-            html: html
+            text,
+            html
         };
         await transporter.sendMail(mailOptions);
         logger.info(`Application accepted email sent to ${recipientEmail}`);
@@ -864,19 +896,53 @@ async function sendApplicationAcceptedEmail(recipientEmail, recipientName, jobTi
 async function sendApplicationRejectedEmail(recipientEmail, recipientName, jobTitle, rejectionReason = null) {
     try {
         logger.debug(`sendApplicationRejectedEmail called for: ${recipientEmail}`);
-        const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:8080';
-        const { subject, html } = sendApplicationRejectedEmailTemplate(recipientName, jobTitle, appBaseUrl, rejectionReason);
+        const appBaseUrl = process.env.APP_BASE_URL || process.env.BASE_URL || 'https://hirly.net';
+        const { subject, html, text } = sendApplicationRejectedEmailTemplate(recipientName, jobTitle, rejectionReason, appBaseUrl);
         const mailOptions = {
             from: process.env.EMAIL_USER,
             to: recipientEmail,
             subject: subject,
-            html: html
+            text,
+            html
         };
         await transporter.sendMail(mailOptions);
         logger.info(`Application rejected email sent to ${recipientEmail}`);
         return { success: true };
     } catch (error) {
         logger.error(`Error sending application rejected email to ${recipientEmail}:`, error);
+        return { success: false, error: error.message };
+    }
+}
+
+async function sendApplicationInterviewScheduledEmail(
+    recipientEmail,
+    recipientName,
+    jobTitle,
+    interviewAt,
+    timeZone,
+    interviewMessage
+) {
+    try {
+        const appBaseUrl = process.env.APP_BASE_URL || process.env.BASE_URL || 'https://hirly.net';
+        const { subject, html, text } = sendApplicationInterviewScheduledEmailTemplate(
+            recipientName,
+            jobTitle,
+            interviewAt,
+            timeZone,
+            interviewMessage,
+            appBaseUrl
+        );
+        await transporter.sendMail({
+            from: process.env.EMAIL_USER,
+            to: recipientEmail,
+            subject,
+            text,
+            html
+        });
+        logger.info(`Interview invitation email sent to ${recipientEmail}`);
+        return { success: true };
+    } catch (error) {
+        logger.error(`Error sending interview invitation email to ${recipientEmail}:`, error);
         return { success: false, error: error.message };
     }
 }
@@ -1003,14 +1069,15 @@ const sendManualJobAlerts = async (jobIds, filters) => {
         }
         
        // Step 3: Send emails to all recipients
-        const { subject, html: mainContentHtml } = sendManualJobAlertsTemplate(jobsHtml);
+        const { subject, html, text } = sendManualJobAlertsTemplate(jobsHtml);
 
         const emailPromises = recipients.map(recipient => {
             const mailOptions = {
                 from: process.env.EMAIL_USER,
                 to: recipient.email,
                 subject: subject,
-                html: mainContentHtml
+                text,
+                html
             };
             return transporter.sendMail(mailOptions);
         });
@@ -1226,8 +1293,8 @@ const sendEmailCampaignTest = async (subject, message, testEmail, template) => {
                 const jobTitle = "مهندس برمجيات (تجريبي)";
                 const applicationCount = 5;
                 const jobPostedDate = new Date().toLocaleDateString('ar-EG');
-                const { subject: templateSubject, html } = sendJobApplicationNotificationEmailTemplate(employerName, jobTitle, applicationCount, jobPostedDate);
-                const mailOptions = { from: process.env.EMAIL_USER, to: testEmail, subject: templateSubject, html };
+                const { subject: templateSubject, html, text } = sendJobApplicationNotificationEmailTemplate(employerName, jobTitle, applicationCount, jobPostedDate);
+                const mailOptions = { from: process.env.EMAIL_USER, to: testEmail, subject: templateSubject, text, html };
                 await transporter.sendMail(mailOptions);
                 emailResult = { success: true };
             } else {
@@ -1521,14 +1588,25 @@ async function sendPasswordResetConfirmationEmail(recipientEmail, recipientName)
 
 const sendEmail = async (to, subject, message, options = {}) => {
     try {
-        // Check if message is already a full HTML document
-        const isHtml = options.isHtml || /<html|<body|<div/i.test(message);
-        const emailHtml = isHtml ? message : generateEmailHtmlWrapperRTL(subject, message.replace(/\n/g, '<br>'));
+        const isHtml = options.isHtml || /<\/?[a-z][\s\S]*>/i.test(message);
+        const hasBrandedLayout = /class=["']container["']/i.test(message)
+            && /class=["']footer-brand["']/i.test(message);
+        const bodyMatch = isHtml && !hasBrandedLayout
+            ? message.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)
+            : null;
+        const content = bodyMatch ? bodyMatch[1] : message;
+        const emailHtml = hasBrandedLayout
+            ? message
+            : generateEmailHtmlWrapperRTL(
+                subject,
+                isHtml ? content : content.replace(/\n/g, '<br>')
+            );
+        const text = options.text || (isHtml ? htmlToPlainText(content) : message);
         
         const mailOptions = {
             to: to,
             subject: subject,
-            text: isHtml ? 'Please view this email in an HTML-compatible client.' : message,
+            text,
             html: emailHtml,
             ...options
         };
@@ -1594,6 +1672,7 @@ module.exports = {
     sendContactFormEmail,
     sendApplicationAcceptedEmail,
     sendApplicationRejectedEmail,
+    sendApplicationInterviewScheduledEmail,
     sendJobOfferEmail,
     sendManualJobAlerts,
     sendEmailCampaign,

@@ -1163,9 +1163,7 @@ module.exports = function registerAdminRoutes(app, pool, {
                 مراجعة الطلبات الآن
               </a>
             </div>`;
-          const fullEmailHtml = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${subject}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></head><body><div class="container"><div class="content">${mainContentHtml}</div></div></body></html>`;
-          
-          await sendEmail(job.employer_email, subject, fullEmailHtml);
+          await sendEmail(job.employer_email, subject, mainContentHtml, { isHtml: true });
           
           await client.query(`INSERT INTO job_application_notifications (job_id, sent_at, sent_by_admin_id) VALUES ($1, NOW(), $2)
                                ON CONFLICT (job_id) DO UPDATE SET sent_at = NOW(), sent_by_admin_id = $2`, [job.id, req.session.userId]);

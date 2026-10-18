@@ -1,5 +1,6 @@
 const express = require('express');
 const { query, param, body } = require('express-validator');
+const logger = require('../utils/logger');
 
 module.exports = function registerApplicationsRoutes(app, pool, deps) {
   const {
@@ -12,6 +13,7 @@ module.exports = function registerApplicationsRoutes(app, pool, deps) {
     upload,
     sendApplicationAcceptedEmail,
     sendApplicationRejectedEmail,
+    sendApplicationInterviewScheduledEmail,
     handleValidationErrors
   } = deps;
   const router = express.Router();
@@ -100,7 +102,11 @@ module.exports = function registerApplicationsRoutes(app, pool, deps) {
             a.bid_amount,
             a.timeline,
             a.status,
+            a.interview_at,
+            a.interview_timezone,
+            a.interview_message,
             a.applied_at,
+            ae.match_score,
             u.first_name,
             u.last_name,
             u.slug,
@@ -120,9 +126,13 @@ module.exports = function registerApplicationsRoutes(app, pool, deps) {
         FROM applications a
         JOIN users u ON a.professional_id = u.id
         LEFT JOIN professionals f ON u.id = f.user_id
+        LEFT JOIN application_ai_evaluations ae ON a.id = ae.application_id
         JOIN jobs j ON a.job_id = j.id
         WHERE a.job_id = $1
-        ORDER BY a.applied_at DESC
+        ORDER BY
+            CASE WHEN ae.match_score > 0 THEN 0 ELSE 1 END,
+            ae.match_score DESC NULLS LAST,
+            a.applied_at DESC
       `, [jobId]);
       const formattedApplications = result.rows.map(app => {
           if (!app.interested_professions) {
@@ -142,23 +152,76 @@ module.exports = function registerApplicationsRoutes(app, pool, deps) {
 
   router.patch(
     '/applications/:applicationId/status',
-    isEmployerOrDirectAccess,
     upload.none(),
     [
       param('applicationId').isInt({ min: 1 }),
       body('status').isIn(['pending', 'accepted', 'rejected', 'interviewing', 'shortlisted']),
-      body('rejectionReason').optional().trim().isLength({ max: 500 })
+      body('rejectionReason').optional().trim().isLength({ max: 500 }),
+      body('interviewAt').optional().isISO8601({ strict: true }),
+      body('interviewTimezone').optional().isString().trim().isLength({ min: 1, max: 100 }),
+      body('interviewMessage').optional().isString().trim().isLength({ max: 2000 })
     ],
     handleValidationErrors,
+    async (req, res, next) => {
+      let client;
+      try {
+        client = await pool.connect();
+        const result = await client.query(`
+          SELECT j.id AS job_id, j.employer_id
+          FROM applications a
+          JOIN jobs j ON j.id = a.job_id
+          WHERE a.id = $1
+        `, [req.params.applicationId]);
+        const application = result.rows[0];
+
+        if (!application) return next();
+
+        const jobId = String(application.job_id);
+        const accessData = req.session.jobAccess?.[jobId];
+        const isDirectAccess = accessData?.unlockedAt
+          && Date.now() - accessData.unlockedAt < 6 * 60 * 60 * 1000;
+        const isJobOwner = req.session.userId
+          && req.session.userType === 'employer'
+          && String(application.employer_id) === String(req.session.userId);
+
+        if (isDirectAccess || isJobOwner) return next();
+
+        logger.warn('Direct access API request denied', {
+          path: req.originalUrl,
+          jobId,
+          hasSession: !!req.session,
+          hasJobAccess: !!req.session.jobAccess
+        });
+        return res.status(403).json({ error: 'Access Denied: Secure access required.' });
+      } catch (error) {
+        logger.error('Failed to authorize application status update:', error);
+        return res.status(500).json({ success: false, error: 'Server error.' });
+      } finally {
+        if (client) client.release();
+      }
+    },
     async (req, res) => {
     let client;
     const applicationId = req.params.applicationId;
-    const { status, rejectionReason } = req.body;
+    const { status, rejectionReason, interviewAt, interviewTimezone, interviewMessage } = req.body;
     const employerId = req.session.userId;
     
     const validStatuses = ['pending', 'accepted', 'rejected', 'interviewing', 'shortlisted'];
     if (!validStatuses.includes(status)) {
         return res.status(400).json({ success: false, error: 'Invalid application status.' });
+    }
+    if (status === 'interviewing') {
+        if (!interviewAt || !interviewTimezone) {
+            return res.status(400).json({ success: false, error: 'Interview date, time, and time zone are required.' });
+        }
+        if (new Date(interviewAt).getTime() <= Date.now()) {
+            return res.status(400).json({ success: false, error: 'Interview date and time must be in the future.' });
+        }
+        try {
+            new Intl.DateTimeFormat('en', { timeZone: interviewTimezone });
+        } catch {
+            return res.status(400).json({ success: false, error: 'Invalid interview time zone.' });
+        }
     }
     try {
         client = await pool.connect();
@@ -176,31 +239,57 @@ module.exports = function registerApplicationsRoutes(app, pool, deps) {
         }
 
         const jobId = applicationDetails.job_id;
-        const isDirectAccess = req.session.jobAccess && req.session.jobAccess[jobId];
+        const accessData = req.session.jobAccess?.[String(jobId)];
+        const isDirectAccess = accessData?.unlockedAt
+            && Date.now() - accessData.unlockedAt < 6 * 60 * 60 * 1000;
 
-        if (!isDirectAccess && applicationDetails.employer_id !== employerId) {
+        if (!isDirectAccess && String(applicationDetails.employer_id) !== String(employerId)) {
             return res.status(403).json({ success: false, error: 'Access denied. You do not have permission to modify this application.' });
         }
-        let updateQuery;
-        let updateParams;
-        if (status === 'rejected' && rejectionReason) {
-            updateQuery = 'UPDATE applications SET status = $1, rejection_reason = $2 WHERE id = $3 RETURNING id';
-            updateParams = [status, rejectionReason, applicationId];
-        } else {
-            updateQuery = 'UPDATE applications SET status = $1, rejection_reason = NULL WHERE id = $2 RETURNING id';
-            updateParams = [status, applicationId];
-        }
-        const updateResult = await client.query(updateQuery, updateParams);
+        const updateResult = await client.query(`
+            UPDATE applications
+            SET status = $1,
+                rejection_reason = $2,
+                interview_at = CASE WHEN $1 = 'interviewing' THEN $3::timestamptz ELSE NULL END,
+                interview_timezone = CASE WHEN $1 = 'interviewing' THEN $4 ELSE NULL END,
+                interview_message = CASE WHEN $1 = 'interviewing' THEN $5 ELSE NULL END
+            WHERE id = $6
+            RETURNING id
+        `, [
+            status,
+            status === 'rejected' ? rejectionReason || null : null,
+            status === 'interviewing' ? interviewAt : null,
+            status === 'interviewing' ? interviewTimezone : null,
+            status === 'interviewing' ? interviewMessage || null : null,
+            applicationId
+        ]);
         if (updateResult.rowCount === 0) {
             return res.status(404).json({ success: false, error: 'Application not found or no changes made.' });
         }
+        let emailSent = null;
         if (status === 'accepted') {
-            sendApplicationAcceptedEmail(applicationDetails.email, applicationDetails.first_name, applicationDetails.title).catch(() => {});
+            const result = await sendApplicationAcceptedEmail(applicationDetails.email, applicationDetails.first_name, applicationDetails.title);
+            emailSent = result.success;
         } else if (status === 'rejected') {
-            sendApplicationRejectedEmail(applicationDetails.email, applicationDetails.first_name, applicationDetails.title, rejectionReason).catch(() => {});
+            const result = await sendApplicationRejectedEmail(applicationDetails.email, applicationDetails.first_name, applicationDetails.title, rejectionReason);
+            emailSent = result.success;
+        } else if (status === 'interviewing') {
+            const result = await sendApplicationInterviewScheduledEmail(
+                applicationDetails.email,
+                applicationDetails.first_name,
+                applicationDetails.title,
+                interviewAt,
+                interviewTimezone,
+                interviewMessage || ''
+            );
+            emailSent = result.success;
         }
-        res.json({ success: true, message: 'Application status updated successfully.' });
+        if (emailSent === false) {
+            logger.warn(`Application ${applicationId} status updated to ${status}, but notification email was not sent.`);
+        }
+        res.json({ success: true, emailSent, message: 'Application status updated successfully.' });
     } catch (error) {
+        logger.error('Failed to update application status:', error);
         res.status(500).json({ success: false, error: 'Server error.' });
     } finally {
         if (client) client.release();
