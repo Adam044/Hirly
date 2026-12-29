@@ -1,69 +1,42 @@
 /**
  * Palestine Collector Warmup Script
- * 
- * Run this script to manually bypass Cloudflare Turnstile for jobs.ps.
- * It opens a headful Chrome instance, waits for you to solve the challenge,
- * and saves the session to .browser-data for the aggregator to use.
- * 
+ *
+ * Opens a genuine, non-automated Microsoft Edge window so you can solve the
+ * Cloudflare Turnstile challenge for jobs.ps. The solved cf_clearance cookie is
+ * written into the shared .browser-data/edge profile, which the aggregator then
+ * reuses — so the automated collector never has to fight the challenge itself.
+ *
  * Usage: node scripts/warmup-palestine.js
  */
 
-const { chromium } = require('playwright');
-const path = require('path');
-const fs = require('fs');
+const { launchPlainEdge, findEdgeExecutable } = require('../services/palestineCollector');
 
 async function warmup() {
-    const userDataDir = path.join(process.cwd(), '.browser-data');
-    
     console.log('---------------------------------------------------------');
     console.log('🚀 PALESTINE COLLECTOR WARMUP');
     console.log('---------------------------------------------------------');
-    console.log(`Using data directory: ${userDataDir}`);
-    
-    if (!fs.existsSync(userDataDir)) {
-        fs.mkdirSync(userDataDir, { recursive: true });
+
+    const exe = findEdgeExecutable();
+    if (!exe) {
+        console.error('❌ Could not find Microsoft Edge (msedge.exe). Is Edge installed?');
+        process.exit(1);
     }
+    console.log(`Using browser: ${exe}`);
+    console.log('Launching a normal Microsoft Edge window (no automation)...\n');
+    console.log('ACTION REQUIRED:');
+    console.log('1. If you see a Cloudflare "Verify you are not a bot" box, CLICK IT.');
+    console.log('2. Wait until the jobs.ps homepage fully loads.');
+    console.log('3. CLOSE the Edge window. The session is saved automatically.');
+    console.log('---------------------------------------------------------\n');
 
-    console.log('Launching headful Chrome...');
-    
-    const context = await chromium.launchPersistentContext(userDataDir, {
-        headless: false,
-        channel: 'chrome',
-        viewport: { width: 1280, height: 720 },
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-blink-features=AutomationControlled',
-            '--disable-infobars',
-            '--disable-extensions',
-            '--start-maximized'
-        ],
-        ignoreDefaultArgs: ['--enable-automation']
-    });
-
-    const page = await context.newPage();
-    
-    console.log('Navigating to jobs.ps...');
     try {
-        await page.goto('https://www.jobs.ps/', { waitUntil: 'load', timeout: 60000 });
-        
-        console.log('\nACTION REQUIRED:');
-        console.log('1. If you see a Cloudflare "Verify you are not a bot" box, CLICK IT.');
-        console.log('2. Once the actual jobs.ps homepage loads, WAIT for 10 seconds.');
-        console.log('3. Close the browser window or press Ctrl+C here when finished.');
-        
-        // Wait for user to interact
-        await page.waitForTimeout(600000); // 10 minutes timeout
-        
+        await launchPlainEdge('https://www.jobs.ps/', console.log);
+        console.log('\n✅ Edge closed. Cloudflare clearance saved to .browser-data/edge.');
+        console.log('   You can now run the aggregator.');
     } catch (error) {
-        console.error('Navigation error:', error.message);
-    } finally {
-        await context.close();
-        console.log('\nSession saved to .browser-data. You can now run the aggregator.');
+        console.error('Fatal error:', error.message);
+        process.exit(1);
     }
 }
 
-warmup().catch(err => {
-    console.error('Fatal error:', err);
-    process.exit(1);
-});
+warmup();

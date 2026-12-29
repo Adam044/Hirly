@@ -38,7 +38,7 @@ if (typeof window.addTranslations === 'function') {
         'companies_ai_desc': { 'ar': 'نظام Hirly Pilot يعمل معك من اللحظة الأولى — يحلل السير الذاتية، يرتب المرشحين، ويجري مقابلات فيديو أولية مع تقارير تفصيلية.', 'en': 'Hirly Pilot works with you from the start — analyzing CVs, ranking candidates, and conducting preliminary video interviews with detailed reports.' },
         'companies_check1': { 'ar': 'تحليل تلقائي للطلبات وترتيب المرشحين', 'en': 'Automatic application analysis and candidate ranking' },
         'companies_check2': { 'ar': 'مقابلات فيديو أولية مع تقرير أداء مفصّل', 'en': 'Preliminary video interviews with detailed performance reports' },
-        'companies_check3': { 'ar': 'توفير وقت لجنة التوظيف حتى 70%', 'en': 'Save hiring committee time by up to 70%' },
+        'companies_check3': { 'ar': 'مقارنة المرشحين حسب متطلبات الوظيفة', 'en': 'Compare candidates against job requirements' },
         'companies_check4': { 'ar': 'قرار نهائي يبقى دائماً بيد فريقك', 'en': 'Final decision always stays with your team' },
         'companies_ai_btn': { 'ar': 'انشر وظيفتك الأولى', 'en': 'Post Your First Job' },
         'companies_ai_badge': { 'ar': 'مدعوم بالذكاء الاصطناعي', 'en': 'AI-Powered' },

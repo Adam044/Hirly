@@ -183,7 +183,7 @@ Examples:
      * @param {Array} hirlyHierarchy - Hierarchy of Categories and Professions
      * @returns {Promise<Object>} - Structured job data
      */
-    async extractJobData(rawPayload, hirlyHierarchy = []) {
+    async extractJobData(rawPayload, hirlyHierarchy = [], signal) {
         if (!this.apiKey) {
             logger.warn('DeepSeekAI: No API key, using rule-based extraction fallback');
             return this.ruleBasedExtraction(rawPayload);
@@ -215,6 +215,7 @@ Examples:
                         'Authorization': `Bearer ${this.apiKey}`,
                         'Content-Type': 'application/json'
                     },
+                    signal,
                     timeout: 45000
                 }
             );

@@ -541,6 +541,22 @@ async function initializeDatabaseSchema(pool) {
             );
         `);
 
+        await client.query(`
+            CREATE TABLE IF NOT EXISTS aggregation_runs (
+                id BIGSERIAL PRIMARY KEY,
+                trigger_type VARCHAR(20) NOT NULL DEFAULT 'manual',
+                status VARCHAR(20) NOT NULL DEFAULT 'running',
+                options JSONB NOT NULL DEFAULT '{}',
+                jobs_found INTEGER NOT NULL DEFAULT 0,
+                jobs_saved INTEGER NOT NULL DEFAULT 0,
+                error_message TEXT,
+                started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                finished_at TIMESTAMP WITH TIME ZONE
+            );
+        `);
+        await client.query('CREATE INDEX IF NOT EXISTS idx_aggregation_runs_started_at ON aggregation_runs(started_at DESC);');
+        await client.query('CREATE INDEX IF NOT EXISTS idx_raw_jobs_status_priority ON raw_jobs(status, source_id, created_at DESC);');
+
         // 37. Job Review Queue Table
         await client.query(`
             CREATE TABLE IF NOT EXISTS job_review_queue (
@@ -626,6 +642,7 @@ async function initializeDatabaseSchema(pool) {
             );
         `);
 
+        await client.query(require('fs').readFileSync(require.resolve('../supabase/migrations/pilot_batches.sql'), 'utf8'));
         await client.query('COMMIT');
         logger.info('Full Database schema initialized successfully');
     } catch (error) {

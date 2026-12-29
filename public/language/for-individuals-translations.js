@@ -49,7 +49,7 @@ if (typeof window.addTranslations === 'function') {
         'individuals_check3': { 'ar': 'رابط ملف شخصي قابل للمشاركة', 'en': 'Shareable personal profile link' },
         'individuals_check4': { 'ar': 'تواصل مباشر بدون وسطاء', 'en': 'Direct contact without intermediaries' },
         'individuals_split_btn': { 'ar': 'ابدأ البحث الآن', 'en': 'Start Searching Now' },
-        'individuals_split_badge': { 'ar': '+5,000 محترف متاح الآن', 'en': '+5,000 Professionals Available Now' },
+        'individuals_split_badge': { 'ar': 'تصفّح ملفات المحترفين', 'en': 'Explore professional profiles' },
         // CTA strip
         'individuals_cta_h2': { 'ar': 'جاهز للبدء؟', 'en': 'Ready to Start?' },
         'individuals_cta_p': { 'ar': 'آلاف المهنيين في انتظارك — ابدأ بدون تسجيل.', 'en': 'Thousands of professionals await — start without signing up.' },

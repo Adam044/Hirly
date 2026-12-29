@@ -78,10 +78,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     const employerCannotApplyModal = document.getElementById('employerCannotApplyModal');
     const idVerificationModal = document.getElementById('idVerificationModal');
     const lowCompletenessModal = document.getElementById('lowCompletenessModal');
-    const externalApplyModal = document.getElementById('externalApplyModal');
-    const applyViaHirlyBtn = document.getElementById('applyViaHirlyBtn');
-    const cancelExternalApplyBtn = document.getElementById('cancelExternalApplyBtn');
-    const externalJobModalDesc = document.getElementById('externalJobModalDesc');
 
     const completeAccountBtnText = document.getElementById('completeAccountBtnText');
 
@@ -374,7 +370,6 @@ document.addEventListener('DOMContentLoaded', async function() {
             hideModal(employerCannotApplyModal);
             hideModal(idVerificationModal);
             hideModal(lowCompletenessModal);
-            hideModal(externalApplyModal);
             hideModal(applicationSuccessModal);
         });
     });
@@ -1014,8 +1009,8 @@ function renderJobDetails(job) {
     async function checkApplicationStatus(jobId, professionalId) {
         const t = window.translations[window.currentLanguage] || {};
 
-        // If external apply is available, always show Apply Now (bypass internal application gating)
-        if (currentJobData && currentJobData.external_apply_url) {
+        // External applications are available to every visitor and open at the source.
+        if (currentJobData && (currentJobData.is_external || currentJobData.external_apply_url)) {
             // Check deadline even for external URL
             if (currentJobData.deadline) {
                 const deadlineDate = new Date(currentJobData.deadline);
@@ -1028,10 +1023,28 @@ function renderJobDetails(job) {
                     return;
                 }
             }
-            applyNowBtn.style.display = 'block';
+            applyNowBtn.style.display = 'flex';
             alreadyAppliedBtn.style.display = 'none';
             jobClosedBtn.style.display = 'none';
             deadlinePassedBtn.style.display = 'none';
+
+            if (currentJobData.external_apply_url) {
+                const label = window.translations['apply_external_button']?.[window.currentLanguage] || 'Apply';
+                applyNowBtn.disabled = false;
+                applyNowBtn.classList.add('external-apply-button');
+                applyNowBtn.removeAttribute('data-lang-key');
+                applyNowBtn.setAttribute('aria-label', `${label} (${window.translations['opens_external_site']?.[window.currentLanguage] || 'Opens an external site'})`);
+                applyNowBtn.innerHTML = `<i class="fas fa-external-link-alt" aria-hidden="true"></i><span class="button-text"></span>`;
+                applyNowBtn.querySelector('.button-text').textContent = label;
+            } else {
+                const unavailable = window.translations['application_details_unavailable']?.[window.currentLanguage] || 'Application details unavailable';
+                applyNowBtn.disabled = true;
+                applyNowBtn.classList.add('external-apply-button', 'external-apply-unavailable');
+                applyNowBtn.removeAttribute('data-lang-key');
+                applyNowBtn.removeAttribute('aria-label');
+                applyNowBtn.innerHTML = `<i class="fas fa-circle-info" aria-hidden="true"></i><span class="button-text"></span>`;
+                applyNowBtn.querySelector('.button-text').textContent = unavailable;
+            }
             return;
         }
 
@@ -1108,6 +1121,24 @@ function renderJobDetails(job) {
         applyNowBtn.addEventListener('click', async () => {
             const t = window.translations;
             const originalContent = applyNowBtn.innerHTML;
+
+            // External applications never require a Hirly account or profile check.
+            if (currentJobData && currentJobData.external_apply_url) {
+                let destination;
+                try {
+                    destination = new URL(currentJobData.external_apply_url, window.location.origin);
+                    if (!['http:', 'https:'].includes(destination.protocol)) throw new Error('Unsupported URL');
+                } catch (_) {
+                    return;
+                }
+
+                window.open(destination.href, '_blank', 'noopener,noreferrer');
+                fetch(`/api/jobs/${currentJobData.id}/external-apply-click`, {
+                    method: 'POST',
+                    keepalive: true
+                }).catch(() => {});
+                return;
+            }
             
             // Immediately show loading state for better perceived performance
             applyNowBtn.disabled = true;
@@ -1143,21 +1174,6 @@ function renderJobDetails(job) {
                     }
                 }
 
-                // If the job has an external apply URL, show the branded modal
-                if (currentJobData && currentJobData.external_apply_url) {
-                    const company = currentJobData.display_employer_name || currentJobData.external_company_name || 'Company';
-                    const source = currentJobData.external_source || 'External Source';
-                    
-                    if (externalJobModalDesc) {
-                        const descTemplate = t['external_job_modal_desc']?.[window.currentLanguage] || 'This is an external job opportunity from {company}.';
-                        externalJobModalDesc.innerHTML = descTemplate
-                            .replace('{company}', `<strong class="text-hirly-600">${company}</strong>`);
-                    }
-                    
-                    showModal(externalApplyModal);
-                    return;
-                }
-
                 let hasCv = !!(detailedProfile && (detailedProfile.cv_path || detailedProfile.cv || detailedProfile.cv_url || detailedProfile.resume_url || detailedProfile.cvPath));
 
                 // Check completeness threshold
@@ -1186,19 +1202,6 @@ function renderJobDetails(job) {
                 applyNowBtn.disabled = false;
                 applyNowBtn.innerHTML = originalContent;
             }
-        });
-    }
-
-    if (applyViaHirlyBtn) {
-        applyViaHirlyBtn.addEventListener('click', () => {
-            hideModal(externalApplyModal);
-            openApplicationModal();
-        });
-    }
-
-    if (cancelExternalApplyBtn) {
-        cancelExternalApplyBtn.addEventListener('click', () => {
-            hideModal(externalApplyModal);
         });
     }
 

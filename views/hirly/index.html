@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html id="htmlTag">
+<html lang="ar" dir="rtl" id="htmlTag">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -30,14 +30,7 @@
     <link rel="stylesheet" href="/styling/main.css">
     <link rel="stylesheet" href="/styling/pages/page-index.css">
 
-    <!-- Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-NHWNSKWN0N"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag() { dataLayer.push(arguments); }
-        gtag('js', new Date());
-        gtag('config', 'G-NHWNSKWN0N');
-    </script>
+    <script defer src="/js/public-analytics.js"></script>
 
     <!-- Translations -->
     <script src="/language/language.js" defer></script>
@@ -69,10 +62,10 @@
                 <!-- Dynamic Heading -->
                 <div class="hero-text" id="heroText">
                     <h1 class="hero-title" id="heroTitle" data-lang-key="hero_work_title">
-                        Build Your Career. Discover Your Next Opportunity.
+                        ابنِ مسيرتك المهنية. اكتشف فرصتك القادمة.
                     </h1>
                     <p class="hero-subtitle" id="heroSubtitle" data-lang-key="hero_work_subtitle">
-                        Create your professional identity, showcase your skills, and connect with jobs, projects, and companies looking for professionals.
+                        أنشئ هويتك المهنية، اعرض مهاراتك، وتواصل مع الوظائف والمشاريع والشركات التي تبحث عن محترفين.
                     </p>
                 </div>
 
@@ -103,32 +96,28 @@
                 <div class="stats-grid">
                     <div class="stat-item">
                         <div class="stat-number-row">
-                            <span class="stat-number" data-count="10000">0</span>
-                            <span class="stat-suffix">+</span>
+                            <span class="stat-number" data-public-stat="users">—</span>
                         </div>
                         <span class="stat-label" data-lang-key="stat_users">مستخدم مسجل</span>
                     </div>
                     <div class="stat-divider"></div>
                     <div class="stat-item">
                         <div class="stat-number-row">
-                            <span class="stat-number" data-count="100">0</span>
-                            <span class="stat-suffix">+</span>
+                            <span class="stat-number" data-public-stat="companies">—</span>
                         </div>
                         <span class="stat-label" data-lang-key="stat_companies">شركة مسجلة</span>
                     </div>
                     <div class="stat-divider"></div>
                     <div class="stat-item">
                         <div class="stat-number-row">
-                            <span class="stat-number" data-count="500">0</span>
-                            <span class="stat-suffix">+</span>
+                            <span class="stat-number" data-public-stat="jobs">—</span>
                         </div>
                         <span class="stat-label" data-lang-key="stat_active_jobs">وظيفة نشطة</span>
                     </div>
                     <div class="stat-divider"></div>
                     <div class="stat-item">
                         <div class="stat-number-row">
-                            <span class="stat-number" data-count="350">0</span>
-                            <span class="stat-suffix">+</span>
+                            <span class="stat-number" data-public-stat="professions">—</span>
                         </div>
                         <span class="stat-label" data-lang-key="stat_professions">تخصص مهني</span>
                     </div>
@@ -167,7 +156,7 @@
                         <!-- Card 1: Individuals -->
                         <a href="/for-individuals" class="segment-card" id="seg-individuals">
                             <div class="segment-card-image">
-                                <img src="https://ecxvfjceuynwtpjvmxpw.supabase.co/storage/v1/object/public/assets/hero-bg.jpg"
+                                <img loading="lazy" decoding="async" src="/assets/hero-bg.jpg"
                                      alt="أفراد وفرق"
                                      onerror="this.onerror=null; this.parentElement.classList.add('img-fallback')">
                                 <div class="segment-card-badge">
@@ -185,7 +174,7 @@
                         <!-- Card 2: Companies -->
                         <a href="/for-companies" class="segment-card" id="seg-companies">
                             <div class="segment-card-image">
-                                <img src="https://ecxvfjceuynwtpjvmxpw.supabase.co/storage/v1/object/public/assets/cta-employer-bg.jpg"
+                                <img loading="lazy" decoding="async" src="/assets/cta-employer-bg-720.webp" srcset="/assets/cta-employer-bg-720.webp 720w, /assets/cta-employer-bg-1600.webp 1600w" sizes="(max-width: 760px) 92vw, 45vw"
                                      alt="شركات ومؤسسات"
                                      onerror="this.onerror=null; this.parentElement.classList.add('img-fallback')">
                                 <div class="segment-card-badge">
@@ -203,7 +192,7 @@
                         <!-- Card 3: Professionals -->
                         <a href="/for-professionals" class="segment-card" id="seg-professionals">
                             <div class="segment-card-image">
-                                <img src="https://ecxvfjceuynwtpjvmxpw.supabase.co/storage/v1/object/public/assets/cta-pro-bg.jpg"
+                                <img loading="lazy" decoding="async" src="/assets/cta-pro-bg-720.webp" srcset="/assets/cta-pro-bg-720.webp 720w, /assets/cta-pro-bg-1600.webp 1600w" sizes="(max-width: 760px) 92vw, 45vw"
                                      alt="مهنيون"
                                      onerror="this.onerror=null; this.parentElement.classList.add('img-fallback')">
                                 <div class="segment-card-badge">
@@ -251,7 +240,7 @@
                     <!-- Injected by JS -->
                 </div>
                 <div class="categories-footer">
-                    <a href="/talent.html" class="btn-see-all"><span data-lang-key="categories_see_all">عرض جميع التخصصات</span> <i class="fas fa-arrow-right"></i></a>
+                    <a href="/talent" class="btn-see-all"><span data-lang-key="categories_see_all">عرض جميع التخصصات</span> <i class="fas fa-arrow-right"></i></a>
                 </div>
             </div>
         </section>
@@ -267,7 +256,7 @@
                         <h2 class="section-title" data-lang-key="fresh_jobs_title">وظائف تم نشرها حديثاً</h2>
                     </div>
                     <div class="header-actions">
-                        <a href="/jobs.html" class="btn-text-luxe" data-lang-key="view_all_jobs">
+                        <a href="/jobs" class="btn-text-luxe" data-lang-key="view_all_jobs">
                             <span>عرض الكل</span>
                             <i class="fas fa-arrow-right"></i>
                         </a>
@@ -311,7 +300,7 @@
                         <h2 class="section-title" data-lang-key="discover_talent_title">مهنيون مميزون</h2>
                     </div>
                     <div class="header-actions">
-                        <a href="/talent.html" class="btn-text-luxe" data-lang-key="explore_all_talent">
+                        <a href="/talent" class="btn-text-luxe" data-lang-key="explore_all_talent">
                             <span>عرض الكل</span>
                             <i class="fas fa-arrow-right"></i>
                         </a>
@@ -345,6 +334,13 @@
         <!-- ============================================================
              SLEEK CTA BANNER
         ============================================================ -->
+        <section class="site-pilot-band">
+            <div><span data-lang-key="site_pilot">Hirly Pilot</span>
+              <h2 data-lang-key="site_pilot_title">Already have the CVs?</h2>
+              <p data-lang-key="site_pilot_text">Compare candidates against one job description and share a private shortlist with your team.</p>
+            </div>
+            <a href="/pilot" data-lang-key="site_pilot_link">Explore Hirly Pilot</a>
+        </section>
         <section class="cta-banner-section">
             <div class="container">
                 <div class="cta-banner">
@@ -354,7 +350,7 @@
                     </div>
                     <div class="cta-banner-right">
                         <a href="/signup" class="cta-banner-btn-primary" data-lang-key="cta_create_account">إنشاء حساب مجاني</a>
-                        <a href="/talent.html" class="cta-banner-btn-ghost" data-lang-key="cta_browse_talent">تصفح المهنيين</a>
+                        <a href="/talent" class="cta-banner-btn-ghost" data-lang-key="cta_browse_talent">تصفح المهنيين</a>
                     </div>
                 </div>
             </div>
@@ -414,7 +410,7 @@
                     { key: 'pill_project_manager', search: 'Project Manager', label: 'Project Manager' }
                 ];
                 pillsContainer.innerHTML = hirePills.map(p => 
-                    `<a href="/talent.html?search=${encodeURIComponent(p.search)}" class="hero-pill" data-lang-key="${p.key}">${getTrans(p.key, p.label)}</a>`
+                    `<a href="/talent?search=${encodeURIComponent(p.search)}" class="hero-pill" data-lang-key="${p.key}">${getTrans(p.key, p.label)}</a>`
                 ).join('');
 
             } else {
@@ -433,7 +429,7 @@
                     { key: 'pill_media_journalism', category: 'Media & Journalism', label: 'Media & Journalism' }
                 ];
                 pillsContainer.innerHTML = workPills.map(p => 
-                    `<a href="/jobs.html?category=${encodeURIComponent(JSON.stringify([p.category]))}" class="hero-pill" data-lang-key="${p.key}">${getTrans(p.key, p.label)}</a>`
+                    `<a href="/jobs?category=${encodeURIComponent(JSON.stringify([p.category]))}" class="hero-pill" data-lang-key="${p.key}">${getTrans(p.key, p.label)}</a>`
                 ).join('');
             }
         }
@@ -445,9 +441,9 @@
             if (!q) return;
             // The search bar in the hero now switches based on current mode
             if (currentHeroMode === 'hire') {
-                window.location.href = `/talent.html?search=${encodeURIComponent(q)}`;
+                window.location.href = `/talent?search=${encodeURIComponent(q)}`;
             } else {
-                window.location.href = `/jobs.html?search=${encodeURIComponent(q)}`;
+                window.location.href = `/jobs?search=${encodeURIComponent(q)}`;
             }
         }
 
@@ -498,34 +494,7 @@
                 });
             });
 
-            // Animated number counters on scroll
-            const counters = document.querySelectorAll('.stat-number');
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        animateCounter(entry.target);
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.5 });
 
-            counters.forEach(c => observer.observe(c));
-
-            function animateCounter(el) {
-                const target = parseInt(el.dataset.count);
-                const duration = 1800;
-                const step = target / (duration / 16);
-                let current = 0;
-                const timer = setInterval(() => {
-                    current += step;
-                    if (current >= target) {
-                        current = target;
-                        clearInterval(timer);
-                    }
-                    // Always render English digits regardless of language
-                    el.textContent = Math.floor(current).toLocaleString('en-US');
-                }, 16);
-            }
         });
     </script>
 </body>

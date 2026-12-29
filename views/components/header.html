@@ -6,11 +6,17 @@
                 <!-- Image logo for English -->
                 <img src="/assets/logo.jpg" alt="Logo" class="logo-img" id="headerImageLogo">
                 <!-- Text logo for Arabic -->
-                <span class="logo-text" id="headerTextLogo" data-lang-key="hirly_app_name">Dashboard</span>
+                <span class="logo-text" id="headerTextLogo" data-lang-key="hirly_app_name">Hirly</span>
             </a>
         </div>
 
-        <!-- Right side: Language Switcher and Hamburger Menu -->
+        <nav class="site-links" aria-label="Hirly" hidden>
+            <a href="/jobs" data-lang-key="site_jobs">Find jobs</a>
+            <a href="/talent" data-lang-key="site_talent">Find talent</a>
+            <a href="/for-companies" data-lang-key="site_companies">For companies</a>
+            <a href="/pilot" data-lang-key="site_pilot">Hirly Pilot</a>
+            <a href="/about" data-lang-key="about_us">About</a>
+        </nav>
         <div class="header-right">
             <!-- Language Switcher Button (Desktop) -->
             <button class="lang-switcher-btn" id="langDropdownToggle" style="display: flex; align-items: center; gap: 0.5rem; background: none; border: 1px solid var(--border); padding: 0.5rem 0.8rem; border-radius: 50px; cursor: pointer; transition: all 0.2s;">
@@ -19,9 +25,12 @@
                 <i class="fas fa-chevron-down" style="font-size: 0.7rem; opacity: 0.5;"></i>
             </button>
 
-            <!-- Hamburger Menu Icon -->
-            <button class="hamburger-menu" id="hamburgerMenu">
-                <i class="fas fa-bars"></i>
+            <div class="site-actions" hidden>
+                <a href="/login" data-lang-key="site_login">Sign in</a>
+                <a class="site-primary" href="/signup" data-lang-key="site_start">Get started</a>
+            </div>
+            <button class="hamburger-menu" id="hamburgerMenu" aria-label="Menu">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             </button>
         </div>
     </div>
@@ -29,7 +38,7 @@
     <!-- Mobile Menu Overlay -->
     <div class="mobile-menu-overlay" id="mobileMenuOverlay">
         <div class="mobile-menu-content">
-            <button class="mobile-menu-close" id="mobileMenuClose">
+            <button class="mobile-menu-close" id="mobileMenuClose" aria-label="Close">
                 <i class="fas fa-times"></i>
             </button>
 
@@ -39,7 +48,7 @@
                 <div class="user-menu" id="mobileUserMenu" style="display: none;">
                     <a href="#" class="user-avatar-link" id="mobileUserAvatarLink">
                         <div class="user-avatar-container" id="mobileUserAvatarContainer">
-                            <img id="mobileUserAvatarImg" src="" alt="User Profile Picture" style="display: none;">
+                            <img id="mobileUserAvatarImg" alt="User Profile Picture" style="display: none;">
                             <span id="mobileUserAvatarText"></span>
                         </div>
                     </a>

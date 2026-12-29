@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hirly Pilot · CV analysis</title>
+<link rel="stylesheet" href="/styling/pilot.css">
+<script defer src="/js/pilot.js"></script>
+</head>
+<body>
+<header><strong>Hirly <span>Pilot</span></strong><a hidden id="back" href="/admin_dashboard.html">← Dashboard</a></header>
+<main>
+<div id="notice" role="status" hidden></div>
+<section id="admin" hidden>
+<small>ADMIN WORKSPACE</small><h1>Bulk CV analysis</h1>
+<p>Compare candidates against one job description. Only people with access can review the results.</p>
+<form id="create" class="card">
+<div class="grid"><label>Company<input name="company" required maxlength="160" placeholder="Company name"></label>
+<label>Job title<input name="title" required maxlength="200" placeholder="Role you're hiring for"></label></div>
+<label>Job description<textarea name="description" required maxlength="16000" rows="6" placeholder="Include responsibilities, required skills and experience."></textarea></label>
+<label class="drop">Drop a ZIP or choose CVs<input required type="file" multiple accept=".pdf,.docx,.zip" name="files">
+<span>PDF or DOCX · 100 files · 8 MB per CV · 50 MB upload · 80 MB expanded</span></label>
+<p>CV text and the job description go to DeepSeek for analysis. Upload only files you have permission to process.</p>
+<button class="primary">Create &amp; analyze</button>
+</form>
+<h2>Private batches</h2><div id="history"></div>
+</section>
+</main>
+<dialog id="share"><form method="dialog"><button style="float:right">Close</button></form><h2>Share review</h2><p>Send the password separately from the link.</p><div id="credentials"></div></dialog>
+</body></html>

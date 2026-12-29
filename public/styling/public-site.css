@@ -1,0 +1,72 @@
+/* Public layout shared by the marketplace, account entry and information pages. */
+body[data-public-site] {
+  --site-ink: #17233c;
+  --site-muted: #506079;
+  --site-accent: #394abe;
+  --site-line: #dfe5ef;
+  --site-radius: 12px;
+  --site-width: 1184px;
+}
+[data-public-site] :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #6779f5;
+  outline-offset: 3px;
+}
+[data-public-site] #headerPlaceholder { min-height: 74px; background: white; }
+[data-public-site] .header { padding: 0; background: white; box-shadow: none; border-bottom: 1px solid var(--site-line); }
+[data-public-site] .header .header-container {
+  min-height: 74px; gap: 20px; max-width: 1320px; margin: auto;
+  padding-inline: clamp(18px, 3vw, 44px); width: 100%;
+}
+[data-public-site] .header .header-left { flex: none; }
+[data-public-site] .header .header-right { align-items: center; gap: 18px; }
+[data-public-site] #headerLogoLink { margin: 0; padding: 0; }
+[data-public-site] #headerImageLogo { width: 104px; height: 54px; object-fit: cover; }
+.site-links, .site-actions { display: none; }
+@media (min-width: 1080px) {
+  [data-public-site] .header .site-links:not([hidden]),
+  [data-public-site] .header .site-actions:not([hidden]) {
+    order: 1; display: flex; align-items: center; gap: clamp(18px,2vw,34px); white-space: nowrap;
+  }
+  [data-public-site] .header .site-actions:not([hidden]) { gap: 16px; }
+  [data-public-site] .header :is(.site-links,.site-actions) a {
+    font: 600 14px/1.5 Poppins, sans-serif; text-decoration: none; color: var(--site-ink); padding-block: 10px;
+  }
+  html[lang="ar"] [data-public-site] .header :is(.site-links,.site-actions) a { font: 700 16px/1.5 Cairo, sans-serif; }
+  [data-public-site] .header :is(.site-links,.site-actions) a:is(:hover,[aria-current]) { color: var(--site-accent); }
+  [data-public-site] .header .site-links [aria-current] { box-shadow: inset 0 -2px var(--site-accent); }
+  [data-public-site] .header .site-actions a.site-primary { background: var(--site-accent); color: white; border-radius: 9px; padding: 11px 18px; }
+  [data-public-site] .header .site-actions a.site-primary:hover { color: white; background: #253393; }
+  [data-public-site] .header .header-right:has(.site-actions:not([hidden]) a[href="/login"]) #hamburgerMenu { display: none; }
+}
+[data-public-site] .site-pilot-band {
+  width: min(var(--site-width),92%); margin: 48px auto; padding: clamp(28px,5vw,64px);
+  background: #19264a; color: white; display: flex; flex-wrap: wrap; gap: 28px;
+  align-items: center; justify-content: space-between; border-radius: 20px;
+}
+.site-pilot-band > div { flex: 1 1 440px; max-width: 650px; }
+.site-pilot-band span { color: #9ee1d1; font-weight: 600; }
+.site-pilot-band h2 { color: white; margin: 10px 0; font-size: clamp(26px,3vw,40px); }
+.site-pilot-band p { color: #dbe3f8; margin: 0; }
+.site-pilot-band a { background: white; color: var(--site-ink); padding: 14px 20px; border-radius: 9px; font-weight: 600; }
+[data-public-site] .footer a:focus-visible { outline-color: #fff; }
+[data-public-site] :is(.seg-btn-primary,.seg-btn-ghost,.cta-banner-btn-primary,.cta-banner-btn-secondary) { border-radius: var(--site-radius); }
+@media (max-width: 680px) {
+  [data-public-site] #headerPlaceholder, [data-public-site] .header .header-container { min-height: 64px; }
+  [data-public-site] .header .header-right { gap: 10px; }
+  [data-public-site] .header #hamburgerMenu { min-width: 44px; min-height: 44px; }
+  [data-public-site] .hero-section h1 { text-wrap: balance; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-public-site] *, [data-public-site] *::before, [data-public-site] *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 760px) {
+  [data-public-site] .seg-hero[style*="cta-pro-bg"] { background-image:url('/assets/cta-pro-bg-720.webp') !important; }
+  [data-public-site] .seg-hero[style*="cta-employer-bg"] { background-image:url('/assets/cta-employer-bg-720.webp') !important; }
+  [data-public-site] .about-hero { background-image:url('/assets/about22-720.webp') !important; }
+}
+
+[data-public-site] .hero-section .hero-subtitle { margin-top: 16px; }

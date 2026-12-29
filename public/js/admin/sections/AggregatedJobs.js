@@ -17,6 +17,7 @@ let currentJobForLogo = null;
 let bulkLogoInterval = null;
 let selectedJobIds = new Set();
 const aggregatedJobsMap = new Map();
+const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
 
 /**
  * Centrally manages modal visibility with forced flex centering
@@ -707,20 +708,20 @@ const renderAggregatedJobs = (jobs, append) => {
                 <td class="py-4 px-6">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center overflow-hidden border border-gray-200 relative group/logo cursor-pointer manage-logo-btn" data-job-id="${j.id}">
-                            ${hasLogo ? `<img src="${j.external_company_logo}" class="w-full h-full object-contain">` : '<i class="fas fa-building text-gray-300"></i>'}
+                            ${hasLogo ? `<img src="${escapeHtml(j.external_company_logo)}" class="w-full h-full object-contain" alt="">` : '<i class="fas fa-building text-gray-300"></i>'}
                             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover/logo:opacity-100 transition-opacity flex items-center justify-center">
                                 <i class="fas fa-edit text-white text-xs"></i>
                             </div>
                         </div>
                         <div>
-                            <a href="/jobs/${j.id}/${slug}" target="_blank" class="text-sm font-bold text-gray-900 hover:text-indigo-600 transition-colors">${j.title}</a>
-                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">${j.external_company_name || 'Unknown Company'}</p>
+                            <a href="/jobs/${j.id}/${slug}" target="_blank" class="text-sm font-bold text-gray-900 hover:text-indigo-600 transition-colors">${escapeHtml(j.title)}</a>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">${escapeHtml(j.external_company_name || 'Unknown Company')}</p>
                         </div>
                     </div>
                 </td>
                 <td class="py-4 px-6">
                     <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded border border-indigo-100 uppercase tracking-widest">
-                        ${j.source_name || 'External'}
+                        ${escapeHtml(j.source_name || 'External')}
                     </span>
                 </td>
                 <td class="py-4 px-6 text-center">

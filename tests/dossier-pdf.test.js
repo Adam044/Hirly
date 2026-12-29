@@ -13,12 +13,12 @@ test('dossier export produces visible PDF content even with an offscreen print c
     const html = fs.readFileSync('views/employer/ai.html', 'utf8');
     const script = html.slice(html.indexOf('        let dossierExportInProgress'), html.indexOf('        // --- INTERVIEW LOGIC ---'));
     const printMarkup = html.match(/<div id="fullReportPrint"[^>]*>[\s\S]*?<\/div>/)[0];
-    await page.route('**/*', route => route.request().url().endsWith('pdf.worker.js')
-      ? route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(require.resolve('pdfjs-dist/build/pdf.worker.js')) })
+    await page.route('**/*', route => route.request().url().endsWith('pdf.worker.mjs')
+      ? route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(require.resolve('pdfjs-dist/build/pdf.worker.mjs')) })
       : route.fulfill({ contentType: 'text/html', body: `<style>body{overflow:hidden}.hidden{display:none}.absolute{position:absolute}.left-\\[\\-9999px\\]{left:-9999px}.top-0{top:0}.w-\\[800px\\]{width:800px}</style><div id="reportModal"><button onclick="downloadPDF()">Export</button></div><canvas id="skillsRadar" width="200" height="200"></canvas>${printMarkup}` }));
     await page.goto('http://hirly.test/');
     await page.addScriptTag({ path: bundle });
-    await page.addScriptTag({ path: require.resolve('pdfjs-dist/build/pdf.js') });
+    await page.addScriptTag({ type:'module', path: require.resolve('pdfjs-dist/build/pdf.mjs') });
     await page.evaluate(() => {
       window.toasts = [];
       window.showToast = (...args) => toasts.push(args);
@@ -33,7 +33,7 @@ test('dossier export produces visible PDF content even with an offscreen print c
     const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => downloadPDF())]);
     const bytes = Array.from(fs.readFileSync(await download.path()));
     const inspectPdf = async exportedPdf => {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'http://hirly.test/pdf.worker.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'http://hirly.test/pdf.worker.mjs';
       const doc = await pdfjsLib.getDocument({ data: new Uint8Array(exportedPdf) }).promise;
       const first = await doc.getPage(1);
       const viewport = first.getViewport({ scale: 1 });

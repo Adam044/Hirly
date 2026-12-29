@@ -1,5 +1,5 @@
 const axios = require('axios');
-const cheerio = require('cheerio');
+const { feedItems } = require('../utils/importMarkup');
 const logger = require('../utils/logger');
 
 /**
@@ -41,7 +41,7 @@ const ARAB_MARKET_KEYWORDS = [
      'residential valuer', 'building maintenance', 'merchandiser', 'waiter', 'waitress',
      'bartender', 'chef', 'cook', 'delivery', 'physically', 'local only',
      'curitiba', 'rio de janeiro', 'sao paulo', 'macae', 'rj', 'pr', // Specific leaking physical locations
-     'english teacher', 'test', 'apply now', 'send veritas', 'don\'t close website', // Garbage from bad scrapers
+     'english teacher', 'send veritas', 'don\'t close website', // Garbage from bad scrapers
      'handy person', 'laborer', 'janitor', 'server', 'hostess', 'retail', 'sales associate'
   ];
 
@@ -111,6 +111,9 @@ class RemoteCollector {
         
         const lookbackDate = options.lookbackDate ? new Date(options.lookbackDate) : null;
         const marketFilter = options.remoteMarketFilter || 'all'; // 'all', 'arab', 'non-arab'
+        const keywordFilters = Array.isArray(options.keywords)
+            ? options.keywords.map(keyword => String(keyword).trim().toLowerCase()).filter(Boolean)
+            : [];
 
         if (lookbackDate) {
             this.addLog(`📅 Smart Guard: Only pulling jobs since ${lookbackDate.toLocaleDateString()}`);
@@ -144,6 +147,7 @@ class RemoteCollector {
             try {
                 this.addLog(`🔍 Fetching from ${task.name}...`);
                 let jobs = await task.method();
+                if (this.shouldStop) break;
                 
                 if (jobs && jobs.length > 0) {
                     // 0. Strict Remote Validation (Kill physical jobs)
@@ -162,8 +166,8 @@ class RemoteCollector {
                             const desc = (job.job_text || '').toLowerCase();
                             
                             // Check if job explicitly mentions Arab region
-                            const arabSpecific = ARAB_MARKET_KEYWORDS.slice(0, 47); // Everything up to 'gulf'
-                            const worldwideKeywords = ARAB_MARKET_KEYWORDS.slice(47); // 'worldwide' and onwards
+                            const worldwideKeywords = ['worldwide', 'global', 'anywhere', 'remote anywhere', 'any location'];
+                            const arabSpecific = ARAB_MARKET_KEYWORDS.filter(keyword => !worldwideKeywords.includes(keyword));
                             
                             const mentionsArab = arabSpecific.some(k => 
                                 location.includes(k) || title.includes(k) || desc.includes(k)
@@ -181,6 +185,13 @@ class RemoteCollector {
                         if (jobs.length < originalCount) {
                             this.addLog(`🎯 [${task.name}] Market Filter: Kept ${jobs.length} Arab-friendly jobs (Worldwide or MENA).`);
                         }
+                    }
+
+                    if (keywordFilters.length > 0) {
+                        jobs = jobs.filter(job => {
+                            const searchable = `${job.title || ''} ${job.company_name || ''} ${job.job_text || ''}`.toLowerCase();
+                            return keywordFilters.some(keyword => searchable.includes(keyword));
+                        });
                     }
 
                     // 2. Smart Filter: Remove stale jobs
@@ -218,15 +229,10 @@ class RemoteCollector {
      */
     async fetchFromWWR() {
         const url = 'https://weworkremotely.com/remote-jobs.rss';
-        const response = await axios.get(url, { headers: this.headers, timeout: 20000 });
-        const $ = cheerio.load(response.data, { xmlMode: true });
+        const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
         const jobs = [];
 
-        $('item').each((i, el) => {
-            const title = $(el).find('title').text();
-            const link = $(el).find('link').text();
-            const desc = $(el).find('description').text();
-            const pubDate = $(el).find('pubDate').text();
+        feedItems(response.data).forEach(({title, link, desc, pubDate}) => {
             
             const parts = title.split(':');
             const company = parts.length > 1 ? parts[0].trim() : 'Remote Company';
@@ -253,7 +259,8 @@ class RemoteCollector {
      */
     async fetchFromRemoteOK() {
         const url = 'https://remoteok.com/api';
-        const response = await axios.get(url, { 
+        const response = await axios.get(url, {
+            signal: this.signal,
             headers: {
                 ...this.headers,
                 'Referer': 'https://remoteok.com/'
@@ -288,7 +295,7 @@ class RemoteCollector {
      */
     async fetchFromRemotive() {
         const url = 'https://remotive.com/api/remote-jobs?limit=50';
-        const response = await axios.get(url, { headers: this.headers, timeout: 20000 });
+        const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
         const rawJobs = response.data.jobs || [];
         
         return rawJobs.map(job => ({
@@ -316,7 +323,7 @@ class RemoteCollector {
      */
     async fetchFromWorkingNomads() {
         const url = 'https://www.workingnomads.com/api/exposed_jobs/';
-        const response = await axios.get(url, { headers: this.headers, timeout: 20000 });
+        const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
         const rawJobs = Array.isArray(response.data) ? response.data : [];
         
         return rawJobs.slice(0, 50).map(job => ({
@@ -339,7 +346,7 @@ class RemoteCollector {
      */
     async fetchFromHimalayas() {
         const url = 'https://himalayas.app/jobs/api?limit=50';
-        const response = await axios.get(url, { headers: this.headers, timeout: 20000 });
+        const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
         const rawJobs = response.data.jobs || [];
         
         return rawJobs.map(job => ({
@@ -365,7 +372,8 @@ class RemoteCollector {
      */
     async fetchFromJobspresso() {
         const url = 'https://jobspresso.co/feed/?post_type=job_listing';
-        const response = await axios.get(url, { 
+        const response = await axios.get(url, {
+            signal: this.signal,
             headers: {
                 ...this.headers,
                 'Referer': 'https://jobspresso.co/',
@@ -379,14 +387,9 @@ class RemoteCollector {
             }, 
             timeout: 20000 
         });
-        const $ = cheerio.load(response.data, { xmlMode: true });
         const jobs = [];
 
-        $('item').each((i, el) => {
-            const title = $(el).find('title').text();
-            const link = $(el).find('link').text();
-            const desc = $(el).find('description').text() || $(el).find('content\\:encoded').text();
-            const pubDate = $(el).find('pubDate').text();
+        feedItems(response.data).forEach(({title, link, desc, pubDate}) => {
             
             // Jobspresso titles are usually "Job Title - Company"
             const parts = title.split(' – '); // Note: En-dash
@@ -477,15 +480,10 @@ class RemoteCollector {
      */
     async fetchGenericRSS(url, sourceName, idPrefix) {
         try {
-            const response = await axios.get(url, { headers: this.headers, timeout: 20000 });
-            const $ = cheerio.load(response.data, { xmlMode: true });
+            const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
             const jobs = [];
 
-            $('item').each((i, el) => {
-                const title = $(el).find('title').text();
-                const link = $(el).find('link').text();
-                const desc = $(el).find('description').text() || $(el).find('content\\:encoded').text();
-                const pubDate = $(el).find('pubDate').text();
+            feedItems(response.data).forEach(({title, link, desc, pubDate}) => {
                 
                 // Common pattern "Job Title at Company" or "Company: Job Title"
                 let company = 'Remote Company';

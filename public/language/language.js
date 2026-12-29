@@ -584,9 +584,10 @@ window.translations = {
         "en": "Privacy & Cookies"
     },
     "cookie_message": {
-        "ar": "نحن نستخدم ملفات تعريف الارتباط لتحسين تجربتك المهنية، وتحليل حركة المرور، وتقديم فرص مخصصة. من خلال الاستمرار، فإنك توافق على استخدامنا لملفات تعريف الارتباط.",
-        "en": "We use cookies to enhance your professional experience, analyze traffic, and serve personalized opportunities. By continuing, you agree to our use of cookies."
+        "ar": "نستخدم ملفات ضرورية لتشغيل الموقع. بموافقتك نستخدم تحليلات جوجل لفهم كيفية استخدام الصفحات العامة.",
+        "en": "Essential cookies keep Hirly working. With your permission, Google Analytics helps us understand how visitors use our public pages."
     },
+    "cookie_essential": { "ar":"الضرورية فقط", "en":"Essential only" },
     "cookie_policy": {
         "ar": "السياسة",
         "en": "Policy"
@@ -904,4 +905,17 @@ document.addEventListener('headerLoaded', () => {
 
 document.addEventListener('footerLoaded', () => {
     window.applyTranslations(window.currentLanguage);
+});
+
+window.addTranslations({
+    site_jobs: {en:'Find jobs', ar:'ابحث عن وظيفة'},
+    site_talent: {en:'Find talent', ar:'ابحث عن محترفين'},
+    site_companies: {en:'For companies', ar:'للشركات'},
+    site_pilot: {en:'Hirly Pilot', ar:'هايرلي بايلوت'},
+    site_login: {en:'Sign in', ar:'تسجيل الدخول'},
+    site_start: {en:'Get started', ar:'إنشاء حساب'},
+    site_dashboard: {en:'Dashboard', ar:'لوحة التحكم'},
+    site_pilot_title: {en:'Already have the CVs?', ar:'السير الذاتية جاهزة عندك؟'},
+    site_pilot_text: {en:'Compare candidates against one job description and share a private shortlist with your team.', ar:'قارن المرشحين وفق وصف وظيفي واحد وشارك القائمة المختصرة مع فريقك عبر رابط خاص.'},
+    site_pilot_link: {en:'Explore Hirly Pilot',ar:'اكتشف هايرلي بايلوت'}
 });

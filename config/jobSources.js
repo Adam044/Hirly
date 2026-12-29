@@ -10,81 +10,10 @@
 
 const logger = require('../utils/logger');
 
+// Platform APIs (Jooble, Adzuna, and Remote Hub) are maintained by their
+// dedicated adapters. This list is reserved for configurable RSS/scraper
+// sources that can be safely managed from the admin dashboard.
 const jobSources = [
-    // ==========================================
-    // EXISTING SOURCES (Phase 1 - Keep Working)
-    // ==========================================
-    
-    {
-        name: 'Adzuna UAE',
-        type: 'api',
-        country_code: 'ae',
-        base_url: 'https://api.adzuna.com/v1/api/jobs',
-        active: true,
-        priority: 10,
-        config: {
-            app_id_env: 'ADZUNA_APP_ID',
-            app_key_env: 'ADZUNA_APP_KEY',
-            results_per_page: 20,
-            keywords: ['software', 'marketing', 'sales', 'engineering', 'design', 'management']
-        }
-    },
-    {
-        name: 'Adzuna Saudi Arabia',
-        type: 'api',
-        country_code: 'sa',
-        base_url: 'https://api.adzuna.com/v1/api/jobs',
-        active: true,
-        priority: 10,
-        config: {
-            app_id_env: 'ADZUNA_APP_ID',
-            app_key_env: 'ADZUNA_APP_KEY',
-            results_per_page: 20,
-            keywords: ['software', 'marketing', 'sales', 'engineering']
-        }
-    },
-    {
-        name: 'Jooble MENA',
-        type: 'api',
-        country_code: 'ae',
-        base_url: 'https://api.jooble.org/api/v2/jobs',
-        active: true,
-        priority: 20,
-        config: {
-            api_key_env: 'JOOBLE_API_KEY',
-            keywords: ['job', 'software', 'marketing', 'engineering', 'design'],
-            countries: {
-                'ae': 'United Arab Emirates',
-                'sa': 'Saudi Arabia',
-                'qa': 'Qatar',
-                'kw': 'Kuwait',
-                'eg': 'Egypt',
-                'om': 'Oman',
-                'bh': 'Bahrain',
-                'jo': 'Jordan',
-                'ps': 'Palestine',
-                'iq': 'Iraq',
-                'lb': 'Lebanon'
-            }
-        }
-    },
-    {
-        name: 'Careerjet Middle East',
-        type: 'api',
-        country_code: 'ae',
-        base_url: 'http://public.api.careerjet.net/search',
-        active: true,
-        priority: 30,
-        config: {
-            affid_env: 'CAREERJET_AFFID',
-            keywords: ['job', 'software', 'marketing', 'engineering'],
-            locales: {
-                'ae': 'en_AE', 'sa': 'en_SA', 'qa': 'en_QA', 'kw': 'en_KW',
-                'eg': 'en_EG', 'om': 'en_OM', 'bh': 'en_BH', 'jo': 'en_JO', 
-                'iq': 'en_IQ', 'ps': 'en_PS'
-            }
-        }
-    },
 
     // ==========================================
     // NEW PALESTINE & REGIONAL SOURCES (Phase 2)

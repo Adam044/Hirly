@@ -1,6 +1,9 @@
 // Contact page JavaScript
 document.addEventListener('DOMContentLoaded', function() {
-    // --- DOM Elements ---
+    if (new URLSearchParams(location.search).get('topic') === 'pilot') {
+        document.getElementById('subject').value = window.currentLanguage === 'ar'
+            ? 'طلب عرض توضيحي لهايرلي بايلوت' : 'Hirly Pilot demo request';
+    }
     const contactForm = document.getElementById('contactForm');
     const contactMessage = document.getElementById('contactMessage');
 

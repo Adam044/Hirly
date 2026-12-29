@@ -3,7 +3,7 @@ const { Pool } = require('pg');
 const object = value => { try { return typeof value === 'string' ? JSON.parse(value) : value || {}; } catch { return {}; } };
 
 async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 15000 });
+  const pool = new Pool({ ...require('../config/postgres')(), connectionTimeoutMillis: 15000 });
   const client = await pool.connect();
   try {
     await client.query('BEGIN READ ONLY');

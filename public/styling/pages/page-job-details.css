@@ -862,6 +862,28 @@ html[dir="rtl"] .currency-display {
     transition: all 0.3s ease !important;
 }
 
+.external-apply-button {
+    min-height: 54px;
+    gap: 0.7rem;
+}
+
+.external-apply-button i {
+    font-size: 0.9em;
+}
+
+.external-apply-button:not(:disabled):hover i {
+    transform: translate(2px, -2px);
+}
+
+.external-apply-button i {
+    transition: transform 0.2s ease;
+}
+
+.external-apply-unavailable {
+    cursor: not-allowed;
+    opacity: 0.72;
+}
+
 .btn-outline-primary.btn-luxe {
     border: 2px solid var(--primary) !important;
     color: var(--primary) !important;

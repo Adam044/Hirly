@@ -116,21 +116,13 @@ class AIEvaluationService {
                     global.Path2D = class Path2D {};
                 }
 
-                let pdfjsLib;
-                try { 
-                    // Suppress canvas warnings on environments without native build tools
-                    const oldWarn = console.warn;
-                    console.warn = () => {};
-                    pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js'); 
-                    console.warn = oldWarn;
-                } catch { return null; }
+                const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
                 
-                const u8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+                const u8 = new Uint8Array(buffer);
                 const loadingTask = pdfjsLib.getDocument({
                     data: u8,
-                    standardFontDataUrl: 'https://unpkg.com/pdfjs-dist@3.11.174/standard_fonts/',
-                    cMapUrl: 'https://unpkg.com/pdfjs-dist@3.11.174/cmaps/',
-                    cMapPacked: true,
+                    isEvalSupported: false,
+                    ...require('../config/pdfResources'),
                     disableFontFace: true,
                     verbosity: 0
                 });

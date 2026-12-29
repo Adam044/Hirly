@@ -94,10 +94,10 @@ async function handleTableActions(e) {
 
 function generateSecureKey() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Readable chars
-    let key = 'HIRLY-';
-    for (let i = 0; i < 4; i++) key += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
+    let key = '';
+    for (let i = 0; i < 13; i++) key += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
     key += '-';
-    for (let i = 0; i < 4; i++) key += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
+    for (let i = 0; i < 13; i++) key += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
     return key;
 }
 
@@ -106,10 +106,12 @@ let directAccessLoading = false;
 let directAccessRequest = 0;
 let directAccessSaving = false;
 let savedDirectKey = null;
-function showDirectAccessDetails(jobId, key) {
+function showDirectAccessDetails(jobId, key, details) {
+    document.getElementById('accessExpiry').textContent = !details ? 'New passwords expire in 30 days.' :
+        details.enabled === false ? 'Access disabled' : details.expires ? 'Expiry · ' + new Date(details.expires).toLocaleString() : 'No expiry configured';
     document.getElementById('directAccessSetup').classList.add('hidden');
     document.getElementById('directAccessResult').classList.remove('hidden');
-    document.getElementById('resDirectUrl').textContent = `${window.location.origin}/employer/applicants.html?job_id=${jobId}&mode=direct`;
+    document.getElementById('resDirectUrl').textContent = `${window.location.origin}/applicants.html?job_id=${jobId}&mode=direct`;
     savedDirectKey = key;
     document.getElementById('directEmployerPassword').value = '';
     document.getElementById('resDirectPass').textContent = key || 'Your current password still works, but cannot be displayed. Use your saved copy or explicitly replace it.';
@@ -162,7 +164,7 @@ async function openDirectAccessModal(jobId, jobTitle) {
         if (request !== directAccessRequest) return;
         if (!response.ok || !data.success) throw new Error(data.error || 'Failed to load access details');
         directAccessProvisioned = data.provisioned;
-        if (data.provisioned) showDirectAccessDetails(jobId, data.accessKey);
+        if (data.provisioned) showDirectAccessDetails(jobId, data.accessKey, data);
         else {
             setupView.classList.remove('hidden');
             document.getElementById('directAccessStatus').textContent = '';
@@ -218,6 +220,21 @@ function initDirectAccessListeners() {
         });
     }
 
+    for (const [id, action] of [['resetJobExpiry','extend'],['disableJobAccess','disable']]) {
+        document.getElementById(id).onclick = async () => {
+            const jobId = currentDirectJobId;
+            const days = action === 'extend' ? prompt('Enable for how many days from today? (1–365)', '30') : null;
+            if (action === 'extend' ? !days : !confirm('Disable this link and end existing access?')) return;
+            try {
+                const response = await fetch('/admin/job-access/' + jobId + '/' + action, {
+                    method:'POST', headers:{ 'Content-Type':'application/json', 'x-xsrf-token':document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/)?.[1] || '' },
+                    body:JSON.stringify({days})
+                });
+                if (!response.ok) throw Error((await response.json()).error);
+                if (jobId === currentDirectJobId) await openDirectAccessModal(jobId, document.getElementById('directTargetJob').textContent);
+            } catch (error) { showToast(error.message,'error'); }
+        };
+    }
     if (generatePassBtn) {
         generatePassBtn.addEventListener('click', (e) => {
             e.preventDefault();
@@ -252,7 +269,7 @@ function initDirectAccessListeners() {
             try {
                 const response = await fetch('/admin/generate-job-access-key', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'x-xsrf-token': document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/)?.[1] || '' },
                     body: JSON.stringify({ jobId: submittedJobId, customKey, rotate: directAccessProvisioned })
                 });
 

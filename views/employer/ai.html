@@ -465,6 +465,7 @@
         box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
     }
 </style>
+    <link rel="stylesheet" href="/styling/direct-access.css">
 </head>
 <body class="flex flex-col h-screen overflow-hidden">
     <!-- Toast Container -->
@@ -1397,6 +1398,7 @@
 
         let candidates = [];
         let selectedCandidateId = null;
+        let importRefresh;
         let radarChart = null;
         let currentFilter = 'all';
         let currentVerdictFilter = '';
@@ -1607,20 +1609,26 @@
                 if (jobRes.status === 403) {
                     const gate = document.getElementById('secureAccessGate');
                     if (gate) {
-                        gate.classList.remove('hidden');
+                        gate.showModal();
                         return;
                     }
                 }
                 if (!jobRes.ok) throw new Error(`Job fetch failed: ${jobRes.status}`);
                 const job = await jobRes.json();
                 document.getElementById('jobTitleDisplay').textContent = job.title;
+                if (job.imported) {
+                    const source = document.getElementById('pilotSource');
+                    source.value = 'cv_only';
+                    source.disabled = true;
+                    document.querySelectorAll('[onclick="initiateInterview()"], #viewProfileBtn').forEach(el => el.style.display = 'none');
+                }
 
                 // Fetch AI Data
                 const res = await fetch(`/api/ai/overview/${currentJobId}`);
                 if (res.status === 403) {
                     const gate = document.getElementById('secureAccessGate');
                     if (gate) {
-                        gate.classList.remove('hidden');
+                        gate.showModal();
                         return;
                     }
                 }
@@ -1638,6 +1646,10 @@
                     });
 
                     candidates = incomingCandidates;
+                    clearTimeout(importRefresh);
+                    if (!analysisIsRunning && candidates.some(c => ['queued','running'].includes(c.analysis_status))) {
+                        importRefresh = setTimeout(() => { if (!analysisIsRunning) fetchData(); }, 8000);
+                    }
                     updateSidebarCount();
                     renderList();
                     updateRetryButton();
@@ -2136,7 +2148,7 @@
                 
                 el.onclick = () => selectCandidate(c.id);
                 
-                const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.first_name + ' ' + c.last_name)}&background=random`;
+                const fallbackUrl = c.imported ? "/assets/imported-candidate.svg" : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.first_name + ' ' + c.last_name)}&background=random`;
                 const avatarUrl = (c.avatar_url && c.avatar_url !== 'null' && c.avatar_url !== 'undefined') 
                     ? c.avatar_url 
                     : fallbackUrl;
@@ -2221,7 +2233,7 @@
             // Populate Hero
             safeSetText('detailName', `${c.first_name} ${c.last_name}`);
             safeSetText('detailRole', c.profession || 'N/A');
-            safeSetText('detailLoc', c.location || 'Remote');
+            safeSetText('detailLoc', c.location || (c.imported ? 'N/A' : 'Remote'));
             const reviewApplicantBtn = document.getElementById('reviewApplicantBtn');
             if (reviewApplicantBtn) {
                 const params = new URLSearchParams({
@@ -2298,7 +2310,7 @@
             const avatarContainer = avatarImg?.parentElement;
             
             if (avatarImg && initials) {
-                const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(c.first_name + ' ' + c.last_name)}&background=random`;
+                const fallbackUrl = c.imported ? "/assets/imported-candidate.svg" : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.first_name + ' ' + c.last_name)}&background=random`;
                 const avatarUrl = (c.avatar_url && c.avatar_url !== 'null' && c.avatar_url !== 'undefined') 
                     ? c.avatar_url 
                     : fallbackUrl;
@@ -2692,7 +2704,7 @@
             // Set defaults for balanced analysis
             document.getElementById('strictnessSlider').value = 5;
             updateStrictnessLabel(5);
-            document.getElementById('pilotSource').value = 'both';
+            document.getElementById('pilotSource').value = document.getElementById('pilotSource').disabled ? 'cv_only' : 'both';
             document.getElementById('cvWeightSlider').value = 66;
             document.getElementById('cvWeightVal').innerText = '66%';
             document.getElementById('domainTolSlider').value = 50;
@@ -2806,6 +2818,7 @@
                     })
                 });
                 const d = await res.json();
+                if (!d.success) throw new Error(d.error || 'Unable to start analysis.');
                 if(d.success) {
                     currentRunId = d.runId;
                     addProcessingLog("Analysis engine active.", "success");
@@ -3200,48 +3213,7 @@
 
     </script>
     <script src="/components.js"></script>
-    <!-- Secure Direct Access Gate -->
-    <div id="secureAccessGate" class="fixed inset-0 z-[99999] bg-slate-900 flex items-center justify-center p-4 hidden">
-        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden animate-slide-up ring-1 ring-slate-200">
-            <div class="p-8 text-center space-y-8">
-                <!-- Branding -->
-                <div class="w-16 h-16 mx-auto bg-slate-900 rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 hover:rotate-0 transition-transform duration-500">
-                    <i class="fas fa-shield-alt text-3xl text-emerald-400"></i>
-                </div>
-                
-                <div class="space-y-2">
-                    <h2 class="text-2xl font-black text-slate-900 tracking-tight">Secure Access</h2>
-                    <p class="text-sm text-slate-500 font-medium leading-relaxed">Enter the secure access key that was provisioned to you to unlock this analysis.</p>
-                </div>
-
-                <div class="space-y-4 text-left">
-                    <div class="space-y-1">
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Secure Access Key</label>
-                        <div class="relative">
-                            <input type="password" id="directAccessKey" class="w-full px-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-slate-900 focus:bg-white focus:outline-none transition-all text-center text-xl font-bold tracking-[0.5em] text-slate-900 placeholder-slate-300" placeholder="••••••••">
-                            <div class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none">
-                                <i class="fas fa-key"></i>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="accessErrorMessage" class="text-[11px] text-red-500 font-black uppercase tracking-wider text-center hidden bg-red-50 py-2 rounded-lg border border-red-100">
-                        <i class="fas fa-exclamation-triangle mr-1"></i> Invalid access key.
-                    </div>
-                </div>
-
-                <button id="verifyAccessBtn" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold uppercase tracking-widest hover:bg-black transition-all flex items-center justify-center gap-3 shadow-xl shadow-slate-200 group">
-                    <i class="fas fa-lock-open group-hover:scale-110 transition-transform"></i>
-                    <span>Unlock Pilot</span>
-                </button>
-
-                <div class="pt-6 border-t border-slate-50 flex items-center justify-center gap-2">
-                    <i class="fas fa-check-circle text-emerald-500 text-[10px]"></i>
-                    <p class="text-[9px] text-slate-400 uppercase font-black tracking-widest">Verified by Hirly Protocol</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
+    <script src="/js/direct-access.js" data-view="pilot"></script>
     <script>
         // --- Secure Direct Access Logic ---
         (function() {
@@ -3249,9 +3221,6 @@
             const isDirectMode = urlParams.get('mode') === 'direct';
             const jobId = urlParams.get('job_id') || urlParams.get('jobId');
             const gate = document.getElementById('secureAccessGate');
-            const keyInput = document.getElementById('directAccessKey');
-            const verifyBtn = document.getElementById('verifyAccessBtn');
-            const errorMsg = document.getElementById('accessErrorMessage');
             const mainContent = document.getElementById('mainContent');
             const backBtn = document.getElementById('backBtn');
 
@@ -3272,7 +3241,7 @@
                     .then(res => res.json())
                     .then(data => {
                         if (data.authorized) {
-                             gate.classList.add('hidden');
+                             gate.close();
                              document.documentElement.setAttribute('data-unlocked', 'true');
                              if (mainContent) {
                                  mainContent.classList.remove('hidden');
@@ -3281,53 +3250,16 @@
                              // Trigger data fetch now that we are unlocked
                              if (typeof fetchData === 'function') fetchData();
                          } else {
-                            gate.classList.remove('hidden');
+                            gate.showModal();
                             if (mainContent) mainContent.style.opacity = '0';
                         }
                     })
                     .catch(err => {
                         console.error('Initial access check failed:', err);
-                        gate.classList.remove('hidden');
+                        gate.showModal();
                     });
                 
-                verifyBtn.addEventListener('click', async () => {
-                    const accessKey = keyInput.value.trim();
-                    if (!accessKey) return;
 
-                    verifyBtn.disabled = true;
-                    verifyBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking...';
-                    errorMsg.classList.add('hidden');
-
-                    try {
-                        const response = await fetch(`/api/jobs/${jobId}/verify-access`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ accessKey })
-                        });
-
-                        const data = await response.json();
-                        if (data.success) {
-                            gate.classList.add('hidden');
-                            document.documentElement.setAttribute('data-unlocked', 'true');
-                            if (mainContent) {
-                                mainContent.classList.remove('hidden');
-                                mainContent.style.opacity = '1';
-                            }
-                            window.location.reload(); // Reload to ensure all components fetch data with new session
-                        } else {
-                            errorMsg.classList.remove('hidden');
-                        }
-                    } catch (err) {
-                        console.error('Access verification failed:', err);
-                    } finally {
-                        verifyBtn.disabled = false;
-                        verifyBtn.innerHTML = '<span>Unlock Pilot</span>';
-                    }
-                });
-
-                keyInput.addEventListener('keypress', (e) => {
-                    if (e.key === 'Enter') verifyBtn.click();
-                });
             }
         })();
     </script>
