@@ -170,10 +170,18 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     }
   }
 
+  router.use(['/applicants','/applicants.html','/ai','/ai.html','/employer/applicants.html','/employer/ai.html','/admin'], (req,res,next) => {
+    res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'});
+    next();
+  });
+
   const ALLOWED_GROUPS = ['employer', 'user', 'admin', 'hirly', 'technical', 'legal'];
 
   router.get('/:group/:page.html', (req, res, next) => {
     const { group, page } = req.params;
+    if (!/^[a-zA-Z0-9_-]+$/.test(page)) return res.sendStatus(404);
+    if (group === 'employer' && ['applicants','ai','interviews_analysis'].includes(page)) return next('route');
+    if (group === 'admin') return isAdmin(req, res, () => sendSmart(req, res, next, [path.join(group, page + '.html')]));
     if (page === 'privacy' && ['technical','legal'].includes(group)) return res.redirect(301,'/privacy');
     if (!ALLOWED_GROUPS.includes(group)) {
       const err = new Error('Page not found');
@@ -214,7 +222,6 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
       sendSmartSEO(req, res, next, [
         path.join('employer', `${page}.html`),
         path.join('user', `${page}.html`),
-        path.join('admin', `${page}.html`),
         path.join('hirly', `${page}.html`),
         path.join('technical', `${page}.html`),
         path.join('legal', `${page}.html`),
@@ -225,7 +232,6 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
       sendSmartSEO(req, res, next, [
         path.join('employer', `${page}.html`),
         path.join('user', `${page}.html`),
-        path.join('admin', `${page}.html`),
         path.join('hirly', `${page}.html`),
         path.join('technical', `${page}.html`),
         path.join('legal', `${page}.html`),
@@ -242,6 +248,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
   });
 
   router.get('/components/:componentName.html', (req, res) => {
+    if (!/^[a-zA-Z0-9_-]+$/.test(req.params.componentName)) return res.sendStatus(404);
     const cacheKey = `component_${req.params.componentName}`;
     let componentPath;
     
@@ -271,7 +278,6 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     const candidates = [
       path.join('employer', `${page}.html`),
       path.join('user', `${page}.html`),
-      path.join('admin', `${page}.html`),
       path.join('hirly', `${page}.html`),
       path.join('technical', `${page}.html`),
       `${page}.html`
@@ -401,11 +407,11 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     sendSmart(req, res, next, [path.join('employer', 'applicants.html'), 'applicants.html']);
   });
 
-  router.get(['/ai', '/ai.html'], isEmployerOrDirectAccess, (req, res, next) => {
+  router.get(['/ai', '/ai.html', '/employer/ai.html'], isEmployerOrDirectAccess, (req, res, next) => {
     sendSmart(req, res, next, [path.join('employer', 'ai.html'), 'ai.html']);
   });
 
-  router.get(['/interviews_analysis', '/interviews_analysis.html'], isAuthenticated, isEmployer, (req, res, next) => {
+  router.get(['/interviews_analysis', '/interviews_analysis.html', '/employer/interviews_analysis.html'], isAuthenticated, isEmployer, (req, res, next) => {
     sendSmart(req, res, next, [path.join('employer', 'interviews_analysis.html'), 'interviews_analysis.html']);
   });
 

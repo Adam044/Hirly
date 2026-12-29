@@ -32,10 +32,7 @@ const sendEmployerLeadOTPTemplate = require('./emailTemplates/employerLeadOTP');
 
 // Initialize PostgreSQL pool
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: {
-        rejectUnauthorized: false
-    }
+    ...require('../config/postgres')()
 });
 
 // --- Smart Email Load Balancer ---

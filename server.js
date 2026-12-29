@@ -54,12 +54,10 @@ if (process.env.NODE_ENV === 'production') {
 
 // Professional Security Headers
 app.use(helmet({
-    contentSecurityPolicy: false, // Set to false if you have many external scripts like GTM, FontAwesome
+    contentSecurityPolicy: false, // Custom enforced policy below.
     crossOriginEmbedderPolicy: false,
 }));
 
-// Content Security Policy - Report Only Mode
-// This allows us to monitor violations without breaking existing functionality.
 app.use((req, res, next) => {
     const protocol = req.protocol === 'https' ? 'wss' : 'ws';
     const host = req.get('host');
@@ -135,10 +133,7 @@ const AIEvaluationService = require('./services/aiEvaluationService');
 const EmployerOutreachService = require('./services/employerOutreachService');
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: {
-        rejectUnauthorized: false
-    },
+    ...require('./config/postgres')(),
     max: Math.max(1, Number.parseInt(process.env.PG_POOL_MAX,10) || 30),
     idleTimeoutMillis: 10000, // Faster reclamation
     connectionTimeoutMillis: 15000, // More forgiving handshake
@@ -715,7 +710,7 @@ const updateUserSession = async (req, userId) => {
 
 
 const memoryStorage = multer.memoryStorage();
-const upload = multer();
+const upload = multer({ limits: { fields: 200, parts: 200, fieldSize: 1024 * 1024 } });
 const uploadProfileFiles = multer({
     storage: memoryStorage,
     limits: { fileSize: 5 * 1024 * 1024 },

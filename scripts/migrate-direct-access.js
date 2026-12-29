@@ -5,8 +5,7 @@ const path = require('path');
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 15000 });
+  const pool = new Pool({ ...require('../config/postgres')(), connectionTimeoutMillis: 15000 });
   let client;
   try {
     client = await pool.connect();

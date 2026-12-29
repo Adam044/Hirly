@@ -1,7 +1,7 @@
 'use strict';
 
 const axios = require('axios');
-const cheerio = require('cheerio');
+const { htmlElements, textContent } = require('./importMarkup');
 const { normalizeExternalJobUrl } = require('./externalJobUrl');
 
 const APPLY_TERMS = /\b(apply|application|submit|continue)\b|تقدم|تقديم|قدّم|postuler|bewerben/i;
@@ -36,25 +36,23 @@ async function requestPage(url, httpClient) {
 
 function findApplyCandidates(html, pageUrl) {
     if (typeof html !== 'string' || !html) return [];
-    const $ = cheerio.load(html);
     const candidates = [];
 
-    $('a[href]').each((_, element) => {
-        const anchor = $(element);
-        const href = anchor.attr('href');
+    htmlElements(html, node => node.name === 'a' && node.attribs.href).forEach(element => {
+        const href = element.attribs['href'];
         const signal = [
-            anchor.text(),
-            anchor.attr('class'),
-            anchor.attr('id'),
-            anchor.attr('aria-label'),
-            anchor.attr('data-testid')
+            textContent(element),
+            element.attribs['class'],
+            element.attribs['id'],
+            element.attribs['aria-label'],
+            element.attribs['data-testid']
         ].filter(Boolean).join(' ');
 
         if (!APPLY_TERMS.test(signal) || EXCLUDED_TERMS.test(signal)) return;
         const normalized = normalizeExternalJobUrl(href, { baseUrl: pageUrl });
         if (!normalized) return;
 
-        let score = APPLY_TERMS.test(anchor.text()) ? 4 : 2;
+        let score = APPLY_TERMS.test(textContent(element)) ? 4 : 2;
         if (!isJoobleUrl(normalized)) score += 4;
         if (/apply/i.test(href)) score += 1;
         candidates.push({ url: normalized, score });

@@ -1,5 +1,5 @@
 const axios = require('axios');
-const cheerio = require('cheerio');
+const { feedItems } = require('../utils/importMarkup');
 const logger = require('../utils/logger');
 
 /**
@@ -230,14 +230,9 @@ class RemoteCollector {
     async fetchFromWWR() {
         const url = 'https://weworkremotely.com/remote-jobs.rss';
         const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
-        const $ = cheerio.load(response.data, { xmlMode: true });
         const jobs = [];
 
-        $('item').each((i, el) => {
-            const title = $(el).find('title').text();
-            const link = $(el).find('link').text();
-            const desc = $(el).find('description').text();
-            const pubDate = $(el).find('pubDate').text();
+        feedItems(response.data).forEach(({title, link, desc, pubDate}) => {
             
             const parts = title.split(':');
             const company = parts.length > 1 ? parts[0].trim() : 'Remote Company';
@@ -392,14 +387,9 @@ class RemoteCollector {
             }, 
             timeout: 20000 
         });
-        const $ = cheerio.load(response.data, { xmlMode: true });
         const jobs = [];
 
-        $('item').each((i, el) => {
-            const title = $(el).find('title').text();
-            const link = $(el).find('link').text();
-            const desc = $(el).find('description').text() || $(el).find('content\\:encoded').text();
-            const pubDate = $(el).find('pubDate').text();
+        feedItems(response.data).forEach(({title, link, desc, pubDate}) => {
             
             // Jobspresso titles are usually "Job Title - Company"
             const parts = title.split(' – '); // Note: En-dash
@@ -491,14 +481,9 @@ class RemoteCollector {
     async fetchGenericRSS(url, sourceName, idPrefix) {
         try {
             const response = await axios.get(url, { signal: this.signal, headers: this.headers, timeout: 20000 });
-            const $ = cheerio.load(response.data, { xmlMode: true });
             const jobs = [];
 
-            $('item').each((i, el) => {
-                const title = $(el).find('title').text();
-                const link = $(el).find('link').text();
-                const desc = $(el).find('description').text() || $(el).find('content\\:encoded').text();
-                const pubDate = $(el).find('pubDate').text();
+            feedItems(response.data).forEach(({title, link, desc, pubDate}) => {
                 
                 // Common pattern "Job Title at Company" or "Company: Job Title"
                 let company = 'Remote Company';

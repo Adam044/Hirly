@@ -194,24 +194,17 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
                     global.Path2D = class Path2D {};
                 }
 
-                let pdfjsLib;
-                try { 
-                    pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js'); 
-                } catch { 
-                    const esm = await import('pdfjs-dist/legacy/build/pdf.js');
-                    pdfjsLib = esm && (esm.default || esm);
-                }
+                const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
                 
                 let finalText = '';
                 
                 if (pdfjsLib && typeof pdfjsLib.getDocument === 'function') {
-                    const u8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+                    const u8 = new Uint8Array(buffer);
                     
                     const loadingTask = pdfjsLib.getDocument({
                         data: u8,
-                        standardFontDataUrl: 'https://unpkg.com/pdfjs-dist@3.11.174/standard_fonts/',
-                        cMapUrl: 'https://unpkg.com/pdfjs-dist@3.11.174/cmaps/',
-                        cMapPacked: true,
+                        isEvalSupported: false,
+                        ...require('../config/pdfResources'),
                         disableFontFace: true,
                         verbosity: 0
                     });

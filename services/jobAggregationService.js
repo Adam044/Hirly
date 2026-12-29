@@ -12,7 +12,6 @@
 
 const axios = require('axios');
 const https = require('https');
-const cheerio = require('cheerio');
 const logger = require('../utils/logger');
 const cron = require('node-cron');
 const { logoFetcher } = require('../utils/companyLogoFetcher');
@@ -23,10 +22,7 @@ const { logLiveEvent } = require('../realtime/manager');
 const { pickExternalJobUrl } = require('../utils/externalJobUrl');
 const { isJoobleUrl, resolveJoobleJobUrl } = require('../utils/externalJobLinkResolver');
 
-// HTTPS agent that bypasses SSL verification for Jooble API
-const httpsAgent = new https.Agent({
-    rejectUnauthorized: false
-});
+const httpsAgent = new https.Agent({ keepAlive: true });
 
 // Adzuna country mapping (Officially supported API countries)
 // Adzuna API does NOT currently support most MENA countries via their standard API

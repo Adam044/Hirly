@@ -11,7 +11,6 @@
 
 const axios = require('axios');
 const logger = require('./logger');
-const cheerio = require('cheerio');
 const { DeepSeekAI } = require('./ai/deepSeekAI');
 const sharp = require('sharp');
 const { chromium } = require('playwright');

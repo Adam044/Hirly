@@ -69,8 +69,8 @@ async function extract(content) {
     const buffer = await safe.generateAsync({ type: 'nodebuffer' });
     return (await require('mammoth').extractRawText({ buffer })).value;
   }
-  const pdf = require('pdfjs-dist/build/pdf.js');
-  const task = pdf.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, disableFontFace: true });
+  const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = pdf.getDocument({ ...require('../config/pdfResources'), data: new Uint8Array(bytes), isEvalSupported: false, disableFontFace: true });
   try {
     const doc = await task.promise;
     if (doc.numPages > 50) throw new Error();

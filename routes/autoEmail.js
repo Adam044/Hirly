@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const axios = require('axios');
-const cheerio = require('cheerio');
+const { htmlElements, textContent } = require('../utils/importMarkup');
 const { getTemplateContent } = require('../utils/templateHelper');
 const { sendAutoEmail } = require('../utils/emailService');
 const logger = require('../utils/logger');
@@ -70,12 +70,11 @@ function extractEmails(text, baseUrl) {
  * Helper to extract links that might contain emails (jobs, contact, about)
  */
 function extractRelevantLinks(html, baseUrl) {
-    const $ = cheerio.load(html);
     const links = new Set();
     const domain = new URL(baseUrl).hostname.replace('www.', '');
 
-    $('a').each((i, el) => {
-        const href = $(el).attr('href');
+    htmlElements(html, node => node.name === 'a').forEach(el => {
+        const href = el.attribs.href;
         if (!href) return;
 
         try {
@@ -86,7 +85,7 @@ function extractRelevantLinks(html, baseUrl) {
             const linkHostname = linkUrl.hostname.replace('www.', '');
             if (linkHostname === domain) {
                 const path = linkUrl.pathname.toLowerCase();
-                const text = $(el).text().toLowerCase();
+                const text = textContent(el).toLowerCase();
                 const keywords = [
                     'job', 'vacancy', 'career', 'hiring', 'contact', 'about', 'detail', 'post', 'apply', 'opportunity', 'view', 'show', 'listing', 'team',
                     'وظائف', 'توظيف', 'مهن', 'تواصل', 'عنا', 'تفاصيل', 'تقدم', 'وظيفة', 'فرصة', 'شاغر', 'عرض', 'فريق', 'انضم', 'اتصل'
@@ -128,9 +127,8 @@ async function discoverUrlsFromSearch(queries) {
                 }
             });
 
-            const $ = cheerio.load(response.data);
-            $('.result__url').each((i, el) => {
-                const urlText = $(el).text().trim();
+            htmlElements(response.data, node => node.attribs.class?.split(/\s+/).includes('result__url')).forEach(el => {
+                const urlText = textContent(el).trim();
                 if (urlText) {
                     try {
                         let fullUrl = urlText;
