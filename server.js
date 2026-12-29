@@ -142,6 +142,13 @@ const pool = new Pool({
 
 
 
+const operations = require('./services/operations');
+app.use((req,res,next) => {
+    res.once('finish', () => {
+        if (res.statusCode >= 500) void operations.record('http', true);
+    });
+    next();
+});
 const setReady = require('./middleware/readiness')(app, pool);
 
 // Only static asset directories bypass the session and visitor middleware.
@@ -1753,6 +1760,7 @@ const server = app.listen(PORT, () => {
     initRealtime(server, pool, sessions);
 
     initializeDatabase().then(async () => {
+        operations.install(pool);
         require('./services/pilotQueue').start(pool);
         if (process.env.DISABLE_INTERNAL_CRON === 'true') {
             logger.info('Internal cron scheduler is DISABLED (External trigger mode)');

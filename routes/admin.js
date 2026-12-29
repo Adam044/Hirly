@@ -27,6 +27,15 @@ module.exports = function registerAdminRoutes(app, pool, {
 }) {
   const router = express.Router();
 
+  router.get('/admin/operations', isAuthenticated, isAdmin, async (req, res) => {
+    res.set('Cache-Control','private, no-store');
+    try {
+      res.json(await require('../services/operations').overview(pool));
+    } catch {
+      res.status(503).json({error:'Operational metrics unavailable'});
+    }
+  });
+
   // Outreach Intelligence Stats
   router.get('/admin/outreach-intel/stats', isAuthenticated, isAdmin, async (req, res) => {
     let client;

@@ -1,3 +1,4 @@
+import { refreshOperations } from './Operations.js';
 /**
  * Overview Section Module
  * Handles platform statistics and growth metrics.
@@ -10,6 +11,10 @@ let currentRange = '30D';
 let growthChart = null;
 
 export const initOverview = () => {
+    refreshOperations();
+    setInterval(() => {
+        if (!document.hidden && document.querySelector('#overviewSection.active')) refreshOperations();
+    }, 60000);
     document.addEventListener('sectionLoaded', (e) => {
         if (e.detail.sectionId === 'overview') {
             loadOverviewData(currentRange);
@@ -48,6 +53,7 @@ export const loadOverviewData = async (range = '30D') => {
     const chartContainer = document.querySelector('.h-80');
     if (!container || !chartContainer) return;
 
+    refreshOperations();
     // Show loading states
     if (!container.children.length) {
         container.innerHTML = createLoadingSpinner('Loading stats...');
