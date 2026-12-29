@@ -119,6 +119,7 @@ test('private review through browser and Postgres with synthetic CVs', {skip: !P
   assert.equal(await issueReadyPassword(pool),false);
   await admin.reload();
   await admin.getByRole('button',{name:'Share',exact:true}).click();
+  await admin.locator('#share[open] #credentials p').nth(1).waitFor({state:'visible'});
   const [sharedLink,password] = await admin.locator('#credentials p').allTextContents();
   assert.equal(sharedLink,base+'/applicants.html?job_id='+batch.id+'&mode=direct');
   assert.ok(password.length >= 22);

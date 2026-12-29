@@ -54,9 +54,17 @@ test('public journeys in Arabic and English on mobile and desktop',async t=>{
   app.use('/components',express.static('views/components'));
   app.use('/api',(req,res)=>res.json({success:false, user:null, jobs:[], professionals:[]}));
   const pool = {query: async()=>({rows:[{users:1001,companies:8,employers:10,professions:6,cities:2,direct:4,external:3}]})};
+  require('../middleware/publicStyles')(app);
   require('../routes/pilot')(app,pool,pass);
   require('../routes/pages')(app,{pool,isAuthenticated:pass,isEmployer:pass,isProfessional:pass,isEmployerOrDirectAccess:pass,isEmployerVerified:pass,isAdmin:pass});
   const base = await serve(t,app);
+  assert.equal((await fetch(base+'/pilot')).headers.has('x-robots-tag'),false);
+  assert.equal((await fetch(base+'/pilot/invalid')).headers.get('x-robots-tag'),'noindex');
+  const core=await fetch(base+'/styling/public-core.css');
+  assert.equal(core.status,200);
+  const css=await core.text();
+  assert.match(css,/#headerPlaceholder/);
+  assert.doesNotMatch(css,/^@import|page-job-dashboard\.css/m);
   const browser = await chromium.launch();
   t.after(()=>browser.close());
   for (const [width,lang] of [[390,'ar'],[1440,'en'],[1080,'ar'],[375,'en']]) {

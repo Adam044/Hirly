@@ -14,10 +14,17 @@ document.addEventListener('DOMContentLoaded', function() {
     // Page transition: fade-in on enter
     document.body.classList.add('page-enter');
 
-    // Load real-time tracker
-    const tracker = document.createElement('script');
-    tracker.src = '/js/realtime-tracker.js';
-    document.head.appendChild(tracker);
+    // Start optional visitor analytics only after consent and outside private review routes.
+    function startTracker() {
+        if (/^\/(?:admin|(?:employer\/)?(?:applicants|ai)(?:\.html)?(?:\/|$)|pilot\/.)/i.test(location.pathname)) return;
+        if (localStorage.getItem('hirly_cookies_accepted') !== 'true' || document.getElementById('visitorTracker')) return;
+        const tracker = document.createElement('script');
+        tracker.id = 'visitorTracker';
+        tracker.src = '/js/realtime-tracker.js';
+        document.head.appendChild(tracker);
+    }
+    window.addEventListener('hirly:analytics-consent', startTracker);
+    startTracker();
 
     // Create a reusable transition overlay once
     let transitionOverlay = document.getElementById('pageTransitionOverlay');

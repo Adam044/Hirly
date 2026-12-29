@@ -11,6 +11,13 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
   const ROOT_DIR = path.join(__dirname, '..');
   const VIEWS_DIR = path.join(ROOT_DIR, 'views');
   const viewCache = new Map();
+  // Cache only source templates, before per-request SEO or visitor-specific rendering.
+  const templates = new Map();
+  function template(file) {
+    if (process.env.NODE_ENV !== 'production') return fs.readFileSync(file, 'utf8');
+    if (!templates.has(file)) templates.set(file, fs.readFileSync(file, 'utf8'));
+    return templates.get(file);
+  }
 
   function resolveViewCandidates(candidates) {
     const cacheKey = candidates.join('|');
@@ -61,7 +68,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     // Inject Cookie Consent Component
     const cookieConsentPath = path.join(VIEWS_DIR, 'components', 'cookie_consent.html');
     if (fs.existsSync(cookieConsentPath)) {
-      const cookieConsentHtml = fs.readFileSync(cookieConsentPath, 'utf8');
+      const cookieConsentHtml = template(cookieConsentPath);
       if (html.includes('</body>')) {
         html = html.replace('</body>', `${cookieConsentHtml}\n</body>`);
       } else {
@@ -81,7 +88,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     }
 
     try {
-      let html = fs.readFileSync(full, 'utf8');
+      let html = template(full);
       
       // Inject Global SEO Tags
       html = injectGlobalSEO(await renderStats(html), req);

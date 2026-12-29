@@ -6,7 +6,12 @@ let map;
 const visitorMarkers = new Map();
 let visitorsList = []; // Local cache of active visitors
 let trafficChart;
-const socket = io();
+const socket = io({query:{live:'admin'}});
+function escapeLiveText(value) {
+    const node = document.createElement('span');
+    node.textContent = String(value);
+    return node.innerHTML;
+}
 let currentFilter = 'key'; // Default to 'key' as requested
 
 // Initialize the dashboard
@@ -109,7 +114,8 @@ function initMap() {
  * Setup Real-time Connection
  */
 function setupSocket() {
-    socket.emit('join-admin-live-view');
+    socket.on('connect', () => socket.emit('join-admin-live-view'));
+    if (socket.connected) socket.emit('join-admin-live-view');
 
     socket.on('initial-state', (data) => {
         visitorsList = data.visitors;
@@ -128,7 +134,7 @@ function setupSocket() {
         visitorsList.push(data);
         updateVisitorCount(data.totalActive);
         addVisitorToMap(data);
-        addEventToFeed('visitor', `New visitor from <b>${data.location.city}, ${data.location.country}</b>`);
+        addEventToFeed('visitor', `New visitor from <b>${escapeLiveText(data.location.city)}, ${escapeLiveText(data.location.country)}</b>`);
         updateActivePages(visitorsList);
     });
 
@@ -136,7 +142,7 @@ function setupSocket() {
         // Only log view events if they are actually a page change
         const oldVisitor = visitorsList.find(v => v.id === data.id);
         if (oldVisitor && oldVisitor.page !== data.page) {
-            addEventToFeed('view', `Visitor viewing <b>${data.page}</b>`);
+            addEventToFeed('view', `Visitor viewing <b>${escapeLiveText(data.page)}</b>`);
         }
         
         addVisitorToMap(data);
@@ -152,7 +158,7 @@ function setupSocket() {
         // Update marker popup
         const marker = visitorMarkers.get(data.id);
         if (marker) {
-            marker.setPopupContent(`<b>${data.location.city}</b><br>${data.page}`);
+            marker.setPopupContent(`<b>${escapeLiveText(data.location.city)}</b><br>${escapeLiveText(data.page)}`);
         }
         
         updateActivePages(visitorsList);
@@ -166,7 +172,7 @@ function setupSocket() {
     });
 
     socket.on('live-event', (data) => {
-        addEventToFeed(data.type, data.message);
+        addEventToFeed(data.type, escapeLiveText(data.message));
     });
 }
 
@@ -382,8 +388,8 @@ function updateActivePages(visitors) {
     el.innerHTML = sortedPages.map(([page, count]) => `
         <div class="page-card">
             <div class="page-info">
-                <span class="page-name">${getPageName(page)}</span>
-                <span class="page-url">${page}</span>
+                <span class="page-name">${escapeLiveText(getPageName(page))}</span>
+                <span class="page-url">${escapeLiveText(page)}</span>
             </div>
             <div class="page-count">${count}</div>
         </div>
@@ -412,13 +418,13 @@ function addVisitorToMap(visitor) {
     const popupContent = `
         <div class="map-popup">
             <div class="popup-header">
-                <span class="popup-city">${visitor.location.city}</span>
-                <span class="popup-country">${visitor.location.country}</span>
+                <span class="popup-city">${escapeLiveText(visitor.location.city)}</span>
+                <span class="popup-country">${escapeLiveText(visitor.location.country)}</span>
             </div>
             <div class="popup-body">
                 <div class="popup-row">
                     <i class="fas fa-user"></i>
-                    <span><b>${name}</b></span>
+                    <span><b>${escapeLiveText(name)}</b></span>
                 </div>
                 <div class="popup-row">
                     <i class="fas fa-clock"></i>
@@ -430,11 +436,11 @@ function addVisitorToMap(visitor) {
                 </div>
                 <div class="popup-row">
                     <i class="fas fa-location-dot"></i>
-                    <span>Currently on <b>${getPageName(visitor.page)}</b></span>
+                    <span>Currently on <b>${escapeLiveText(getPageName(visitor.page))}</b></span>
                 </div>
                 <div class="popup-row">
                     <i class="fas fa-share-nodes"></i>
-                    <span>Source: <b>${visitor.referrer ? getFriendlySourceName(visitor.referrer) : 'Direct'}</b></span>
+                    <span>Source: <b>${escapeLiveText(visitor.referrer ? getFriendlySourceName(visitor.referrer) : 'Direct')}</b></span>
                 </div>
             </div>
         </div>
