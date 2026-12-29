@@ -1,3 +1,4 @@
+const operations = require('../services/operations');
 const express = require('express');
 const crypto = require('crypto');
 const axios = require('axios');
@@ -40,8 +41,7 @@ module.exports = function registerInterviewRoutes(app, pool, { isAuthenticated, 
            5. Keep responses concise (under 50 words usually).
            Response Language: English only.`;
 
-      const response = await axios.post('https://api.deepseek.com/chat/completions', {
-        model: 'deepseek-chat',
+      const response = await operations.completion('interview', {
         messages: [
             { role: 'system', content: systemPrompt }, 
             { role: 'user', content: context }
@@ -443,8 +443,7 @@ module.exports = function registerInterviewRoutes(app, pool, { isAuthenticated, 
                       
                       Produce the JSON evaluation.`;
         try {
-            const resp = await axios.post('https://api.deepseek.com/chat/completions', {
-                model: 'deepseek-chat',
+            const resp = await operations.completion('interview', {
                 messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
                 response_format: { type: "json_object" }
             }, { headers: { Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}` }, timeout: 60000 });
@@ -668,8 +667,7 @@ module.exports = function registerInterviewRoutes(app, pool, { isAuthenticated, 
                           
                           Produce the JSON evaluation.`;
             try {
-                const resp = await axios.post('https://api.deepseek.com/chat/completions', {
-                    model: 'deepseek-chat',
+                const resp = await operations.completion('interview', {
                     messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
                     response_format: { type: "json_object" }
                 }, { headers: { Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}` }, timeout: 60000 });

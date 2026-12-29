@@ -34,6 +34,7 @@ async function processNext(pool, parse = files.run, analyze = scoring.analyze) {
   } catch { /* Never persist parser errors or provider payloads containing personal data. */ }
   await pool.query(`UPDATE pilot_cvs SET status=$3,candidate=COALESCE($4,candidate),report=COALESCE($5,report),failure=$6,contact_details=COALESCE($7,contact_details,'{}'::jsonb),lease=NULL
     WHERE id=$1 AND lease=$2`, [cv.id, cv.lease, failure ? 'failed' : 'done', candidate, report, failure, contacts]);
+  if (failure) void require('./operations').record('pilot',true);
   return true;
 }
 
@@ -87,7 +88,7 @@ function start(pool) {
       }
       const processed = process.env.DEEPSEEK_API_KEY && await processNext(pool);
       if (await issueReadyPassword(pool) || processed || await backfillContacts(pool)) delay = 100;
-    } catch { require('../utils/logger').error('Pilot queue unavailable. Check database migration.'); }
+    } catch { void require('./operations').record('queue',true); require('../utils/logger').error('Pilot queue unavailable. Check database migration.'); }
     setTimeout(tick, delay).unref();
   }
   tick();

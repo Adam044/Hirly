@@ -1,3 +1,4 @@
+const operations = require('../services/operations');
 const express = require('express');
 const axios = require('axios');
 const router = express.Router();
@@ -568,8 +569,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
         const usr = `Position Title: ${job.title}\nBudget: ${job.budget} ${job.currency}\nJob Context: ${stripHTML(job.description || '').substring(0, 2000)}\nTechnical Requirements: ${JSON.stringify(parseSkills(job.requirements))}\nAssociated Professions: ${JSON.stringify(parseSkills(job.profession_required))}\n${prefsText}\nEmployer Directives: ${instructions || 'Standard professional analysis.'}`;
         
         try {
-            const resp = await axios.post('https://api.deepseek.com/chat/completions', {
-                model: "deepseek-chat",
+            const resp = await operations.completion('job', {
                 messages: [
                     { role: "system", content: sys },
                     { role: "user", content: usr }

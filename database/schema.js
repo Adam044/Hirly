@@ -643,6 +643,7 @@ async function initializeDatabaseSchema(pool) {
         `);
 
         await client.query(require('fs').readFileSync(require.resolve('../supabase/migrations/pilot_batches.sql'), 'utf8'));
+        await client.query(require('fs').readFileSync(require.resolve('../supabase/migrations/operations.sql'), 'utf8'));
         await client.query('COMMIT');
         logger.info('Full Database schema initialized successfully');
     } catch (error) {

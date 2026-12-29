@@ -5,14 +5,12 @@
  * Uses DeepSeek API for structured extraction from raw job data.
  */
 
-const axios = require('axios');
+const operations = require('../../services/operations');
 const logger = require('../logger');
 
 class DeepSeekAI {
     constructor() {
         this.apiKey = process.env.DEEPSEEK_API_KEY;
-        this.baseUrl = 'https://api.deepseek.com/v1';
-        this.model = 'deepseek-chat';
         
         if (!this.apiKey) {
             logger.warn('DeepSeekAI: API key not found in environment variables');
@@ -28,10 +26,7 @@ class DeepSeekAI {
         if (!this.apiKey || !companyName) return null;
 
         try {
-            const response = await axios.post(
-                `${this.baseUrl}/chat/completions`,
-                {
-                    model: this.model,
+            const response = await operations.completion('collector', {
                     messages: [
                         {
                             role: 'system',
@@ -77,10 +72,7 @@ Rules:
         if (!this.apiKey || !companyName) return [`${companyName} official website logo`];
 
         try {
-            const response = await axios.post(
-                `${this.baseUrl}/chat/completions`,
-                {
-                    model: this.model,
+            const response = await operations.completion('collector', {
                     messages: [
                         {
                             role: 'system',
@@ -119,10 +111,7 @@ Example for "Hirly": ["Hirly official website logo", "Hirly brand assets press k
         if (!this.apiKey || !companyName) return null;
 
         try {
-            const response = await axios.post(
-                `${this.baseUrl}/chat/completions`,
-                {
-                    model: this.model,
+            const response = await operations.completion('collector', {
                     messages: [
                         {
                             role: 'system',
@@ -193,10 +182,7 @@ Examples:
         const prompt = this.buildExtractionPrompt(rawPayload, hirlyHierarchy, currentDate);
         
         try {
-            const response = await axios.post(
-                `${this.baseUrl}/chat/completions`,
-                {
-                    model: this.model,
+            const response = await operations.completion('collector', {
                     messages: [
                         {
                             role: 'system',
