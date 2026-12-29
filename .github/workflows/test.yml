@@ -18,6 +18,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Prepare the PDF export integration test
+        run: |
+          mkdir -p tmp/pdf-export-test
+          cd tmp/pdf-export-test
+          curl -fsSL --retry 2 https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js -o html2pdf.bundle.min.js
+          echo '85e6ee9ce246e3ae4424313f7e46a5ed860a28d757811de8dc9c43f306049d65  html2pdf.bundle.min.js' | sha256sum --check
       - run: npm test
   docker:
     runs-on: ubuntu-latest
