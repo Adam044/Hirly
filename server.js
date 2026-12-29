@@ -145,11 +145,12 @@ const pool = new Pool({
 const setReady = require('./middleware/readiness')(app, pool);
 
 // Only static asset directories bypass the session and visitor middleware.
+require('./middleware/publicStyles')(app);
 const publicAssets = express.static(path.join(__dirname,'public'), {
     maxAge: '1h', index: false, redirect: false
 });
 app.use((req, res, next) => {
-    if (/^\/(assets|styling|language|js|fonts|images)\//.test(req.path) &&
+    if ((/^\/(assets|styling|language|js|fonts|images)\//.test(req.path) || ['/auth.js','/components.js','/script.js'].includes(req.path)) &&
         /\.(css|js|woff2?|png|svg|webp|jpe?g|ico)$/i.test(req.path)) return publicAssets(req,res,next);
     next();
 });
@@ -387,7 +388,7 @@ app.use(express.urlencoded({ extended: true }));
 const isProduction = process.env.NODE_ENV === 'production';
 
 // Initialize Session BEFORE CSRF and Static Assets that need SEO/Auth
-app.use(session({
+const sessions = session({
     store: new pgSession({
         pool,
         tableName: 'user_sessions',
@@ -410,7 +411,8 @@ app.use(session({
         maxAge: 30 * 24 * 60 * 60 * 1000, 
         path: '/'
     }
-}));
+});
+app.use(sessions);
 
 // --- CSRF Protection Implementation ---
 app.use(localSessionCookie);
@@ -1002,7 +1004,6 @@ app.get('/robots.txt', (req, res) => {
     robots += 'Disallow: /hire_dashboard.html\n';
     robots += 'Disallow: /profile.html\n';
     robots += `Sitemap: ${siteUrl}/sitemap.xml\n`;
-    robots += `RSS: ${siteUrl}/jobs/rss\n`;
     res.header('Content-Type', 'text/plain');
     res.send(robots);
 });
@@ -1749,7 +1750,7 @@ const server = app.listen(PORT, () => {
     logger.info('Health check endpoint available at /health');
 
     // Initialize Socket.io
-    initRealtime(server, pool);
+    initRealtime(server, pool, sessions);
 
     initializeDatabase().then(async () => {
         require('./services/pilotQueue').start(pool);
