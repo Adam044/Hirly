@@ -464,6 +464,7 @@ html[dir="rtl"] .checkbox-item input[type="checkbox"] {
 }
 
 .quick-filters-grid-desktop {
+    min-height: calc(110px + 3.5rem);
     display: flex;
     flex-wrap: nowrap; 
     overflow-x: auto;

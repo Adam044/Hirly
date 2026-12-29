@@ -74,6 +74,12 @@ test('public journeys in Arabic and English on mobile and desktop',async t=>{
     await page.addInitScript(language=>{localStorage.setItem('hirlyLang',language);window.tailwind={};},lang);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(base+'/jobs');
+    assert.equal(await page.locator('#quickFiltersGridMobile').count(),0);
+    await page.locator('#quickFiltersGridDesktop').evaluate(grid=>{
+      grid.innerHTML='<button class="quick-filter-card">Sample</button>'.repeat(28);
+    });
+    assert.ok(await page.locator('#jobList').evaluate(grid=>grid.getBoundingClientRect().top < 1050));
     await page.goto(base+'/pilot');
     await page.waitForSelector('.site-actions:not([hidden])',{state:'attached'});
     assert.equal(await page.locator('html').getAttribute('lang'),lang);
