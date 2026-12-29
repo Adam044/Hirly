@@ -542,7 +542,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
     // 2. Stop Analysis Run
     router.post('/ai/stop-analysis/:jobId', isEmployerOrDirectAccess, async (req, res) => {
         const { runId } = req.body;
-        if (runId && pilotRuns.has(runId)) {
+        if (runId && pilotRuns.get(runId)?.jobId === req.params.jobId) {
             const r = pilotRuns.get(runId);
             r.status = 'stopping';
             return res.json({ success: true, message: "Analysis will stop after current candidates finish." });
@@ -600,8 +600,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
         let client;
         try {
             client = await pool.connect();
-            const jobRes = await client.query('SELECT * FROM jobs WHERE id = $1', [jobId]);
-            const job = jobRes.rows[0];
+            const job = req.pilotBatch || (await client.query('SELECT * FROM jobs WHERE id = $1', [jobId])).rows[0];
             if(!job) return res.status(404).json({ success: false, error: 'Job not found' });
 
             // Return cached if available and not revising/regenerating
@@ -621,7 +620,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
             if (!dossier) return res.status(500).json({ success: false, error: 'AI Service Error' });
             
             // Save to DB
-            await client.query('UPDATE jobs SET job_dossier = $1 WHERE id = $2', [dossier, jobId]);
+            await client.query(req.pilotBatch ? 'UPDATE pilot_batches SET job_dossier = $1 WHERE id = $2' : 'UPDATE jobs SET job_dossier = $1 WHERE id = $2', [dossier, jobId]);
             
             res.json({ success: true, dossier });
         } catch (e) {
@@ -641,7 +640,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
         const idsParam = req.query.ids;
         let client;
         try {
-            if (runId && pilotRuns.has(runId)) {
+            if (runId && pilotRuns.get(runId)?.jobId === req.params.jobId) {
                 const r = pilotRuns.get(runId);
                 if (r.done) pilotRuns.delete(runId);
                 return res.json({ 
@@ -689,7 +688,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
         try {
             client = await pool.connect();
             
-            const r = await client.query(`
+            const r = req.pilotBatch ? { rows: await require('./pilotDirect').candidates(client, jobId) } : await client.query(`
                 SELECT 
                     a.id, a.applied_at,
                     u.first_name, u.last_name, u.slug, u.profile_picture_url, u.city, u.id as user_id,
@@ -724,6 +723,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
 
                 return {
                     id: row.id,
+                    imported: row.imported, applied_at: row.applied_at, analysis_status: row.analysis_status,
                     user_id: row.user_id,
                     slug: row.slug,
                     first_name: row.first_name,
@@ -734,7 +734,7 @@ module.exports = function registerAIRoutes(app, pool, { isAuthenticated, isEmplo
                     cv_path: row.cv_path,
                     
                     match_score: row.match_score || 0,
-                    verdict: normalizeVerdict(row.verdict || rawAI.verdict, row.match_score || rawAI.score) || 'Pending',
+                    verdict: row.imported ? row.verdict : normalizeVerdict(row.verdict || rawAI.verdict, row.match_score || rawAI.score) || 'Pending',
                     headline: row.ai_headline || rawAI.headline || "Pending Analysis...",
                     
                     summary: row.detailed_summary || rawAI.executive_summary,

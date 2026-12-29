@@ -5,7 +5,7 @@
 
 if (typeof window.addTranslations === 'function') {
     window.addTranslations({
-        'contact_hirly_title': { 'ar': 'تواصل مع هيرلي', 'en': 'Contact Hirly' },
+        'contact_hirly_title': { 'ar': 'تواصل مع هايرلي', 'en': 'Contact Hirly' },
         'contact_hirly_subtitle': { 'ar': 'نحن متحمسون للاستماع إليك! أرسل لنا رسالة وسنرد عليك في أقرب وقت ممكن.', 'en': 'We\'d love to hear from you! Send us a message and we\'ll respond as soon as possible.' },
         'send_us_message': { 'ar': 'أرسل لنا رسالة', 'en': 'Send Us a Message' },
         'your_name': { 'ar': 'اسمك', 'en': 'Your Name' },

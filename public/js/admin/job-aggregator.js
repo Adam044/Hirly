@@ -1,721 +1,243 @@
-/**
- * Job Aggregator Admin JavaScript
- * 
- * Handles the job aggregation admin dashboard:
- * - Populates country checkboxes
- * - Collects selected countries and options
- * - Triggers aggregation via API
- * - Displays real-time status and logs
- */
+'use strict';
 
-// Middle East countries configuration
-const MIDDLE_EAST_COUNTRIES = [
-    { code: 'Palestine', name: '🇵🇸 Palestine', flag: '🇵🇸' },
-    { code: 'United Arab Emirates', name: '🇦🇪 UAE', flag: '🇦🇪' },
-    { code: 'Saudi Arabia', name: '🇸🇦 Saudi Arabia', flag: '🇸🇦' },
-    { code: 'Qatar', name: '🇶🇦 Qatar', flag: '🇶🇦' },
-    { code: 'Kuwait', name: '🇰🇼 Kuwait', flag: '🇰🇼' },
-    { code: 'Egypt', name: '🇪🇬 Egypt', flag: '🇪🇬' },
-    { code: 'Oman', name: '🇴🇲 Oman', flag: '🇴🇲' },
-    { code: 'Bahrain', name: '🇧🇭 Bahrain', flag: '🇧🇭' },
-    { code: 'Jordan', name: '🇯🇴 Jordan', flag: '🇯🇴' },
-    { code: 'Lebanon', name: '🇱🇧 Lebanon', flag: '🇱🇧' },
-    { code: 'Iraq', name: '🇮🇶 Iraq', flag: '🇮🇶' }
+const COUNTRIES = [
+    ['Palestine', '🇵🇸 Palestine'], ['United Arab Emirates', '🇦🇪 UAE'],
+    ['Saudi Arabia', '🇸🇦 Saudi Arabia'], ['Qatar', '🇶🇦 Qatar'], ['Kuwait', '🇰🇼 Kuwait'],
+    ['Egypt', '🇪🇬 Egypt'], ['Oman', '🇴🇲 Oman'], ['Bahrain', '🇧🇭 Bahrain'],
+    ['Jordan', '🇯🇴 Jordan'], ['Lebanon', '🇱🇧 Lebanon'], ['Iraq', '🇮🇶 Iraq']
 ];
 
-// Default keywords
-const DEFAULT_KEYWORDS = [
-    'software', 'marketing', 'sales', 'design', 'engineering',
-    'management', 'finance', 'healthcare', 'education', 'customer service'
-];
+const state = { status: null, sources: [], hydrated: false, pollTimer: null, statusRequest: 0, sendingStop: false };
+const $ = id => document.getElementById(id);
 
-document.addEventListener('DOMContentLoaded', function() {
-    // Initialize UI
-    populateCountryList();
-    loadIntelligenceCategories();
-    initializeEventListeners();
-    loadStatus();
-});
-
-/**
- * Load intelligence hub categories/sources
- */
-async function loadIntelligenceCategories() {
-    const container = document.getElementById('intelligenceCategories');
-    if (!container) return;
-
-    try {
-        const response = await fetch('/admin/job-aggregation-status');
-        const data = await response.json();
-        
-        // Fetch the actual sources from a new endpoint or the status
-        const sourcesResponse = await fetch('/admin/intelligence-sources');
-        const sourcesData = await sourcesResponse.json();
-        
-        if (sourcesData.success && sourcesData.sources) {
-            let html = '';
-            sourcesData.sources.forEach(source => {
-                html += `
-                    <div class="checkbox-item">
-                        <input type="checkbox" id="source_check_${source.id}" value="${source.id}" checked>
-                        <label for="source_check_${source.id}">${source.name} (${source.country_code})</label>
-                    </div>
-                `;
-            });
-            container.innerHTML = html;
-        }
-    } catch (error) {
-        console.error('Error loading intelligence categories:', error);
-        container.innerHTML = '<div style="color:var(--danger)">Failed to load categories.</div>';
-    }
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
 }
 
-/**
- * Populate country checkbox list
- */
-function populateCountryList() {
-    const countryList = document.getElementById('countryList');
-    if (!countryList) return;
-
-    // Palestine first (checked by default), then others
-    let html = '';
-    
-    MIDDLE_EAST_COUNTRIES.forEach((country, index) => {
-        const isPalestine = country.code === 'Palestine';
-        const checked = isPalestine ? 'checked' : '';
-        const priorityClass = isPalestine ? 'priority-country' : '';
-        
-        html += `
-            <div class="checkbox-item ${priorityClass}">
-                <input type="checkbox" id="country_${index}" value="${country.code}" ${checked}>
-                <label for="country_${index}">${country.name}</label>
-            </div>
-        `;
+async function request(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
     });
-
-    countryList.innerHTML = html;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
+    return data;
 }
 
-/**
- * Initialize all event listeners
- */
-function initializeEventListeners() {
-    // Start aggregation button
-    const startBtn = document.getElementById('startBtn');
-    if (startBtn) {
-        startBtn.addEventListener('click', startAggregation);
-    }
-
-    // NEW: Start remote hub button
-    const startRemoteBtn = document.getElementById('startRemoteBtn');
-    if (startRemoteBtn) {
-        startRemoteBtn.addEventListener('click', startRemoteAggregation);
-    }
-
-    // NEW: Stop remote hub button
-    const stopRemoteBtn = document.getElementById('stopRemoteBtn');
-    if (stopRemoteBtn) {
-        stopRemoteBtn.addEventListener('click', stopAggregation);
-    }
-
-    // Stop aggregation button
-    const stopBtn = document.getElementById('stopBtn');
-    if (stopBtn) {
-        stopBtn.addEventListener('click', stopAggregation);
-    }
-
-    // Test connections button
-    const testConnBtn = document.getElementById('testConnBtn');
-    if (testConnBtn) {
-        testConnBtn.addEventListener('click', testConnections);
-    }
-
-    // Prune jobs button
-    const pruneBtn = document.getElementById('pruneBtn');
-    if (pruneBtn) {
-        pruneBtn.addEventListener('click', pruneJobs);
-    }
-
-    // Schedule update button
-    const updateScheduleBtn = document.getElementById('updateScheduleBtn');
-    if (updateScheduleBtn) {
-        updateScheduleBtn.addEventListener('click', updateSchedule);
-    }
-
-    // Dropdown change tracking
-    const hourSelect = document.getElementById('scheduleHour');
-    const minuteSelect = document.getElementById('scheduleMinute');
-    if (hourSelect) hourSelect.addEventListener('change', () => hourSelect.setAttribute('data-user-changed', 'true'));
-    if (minuteSelect) minuteSelect.addEventListener('change', () => minuteSelect.setAttribute('data-user-changed', 'true'));
-
-    // Automation toggle
-    const automationToggle = document.getElementById('automationToggle');
-    if (automationToggle) {
-        automationToggle.addEventListener('change', toggleAutomation);
-    }
+function toast(message) {
+    const element = document.createElement('div');
+    element.className = 'toast';
+    element.textContent = message;
+    $('toastRegion').appendChild(element);
+    setTimeout(() => element.remove(), 3500);
 }
 
-/**
- * Toggle daily automation
- */
-async function toggleAutomation(e) {
-    const enabled = e.target.checked;
-    
+function selectedValues(selector) {
+    return [...document.querySelectorAll(selector)].filter(input => input.checked).map(input => input.value);
+}
+
+function currentConfiguration() {
+    return {
+        sources: selectedValues('input[name="source"]'),
+        countries: selectedValues('#countryList input'),
+        intelligenceSources: selectedValues('#intelligenceCategories input'),
+        keywords: $('keywords').value.split(',').map(value => value.trim()).filter(Boolean),
+        lookbackDays: Number($('lookbackDays').value),
+        maxPages: Number($('maxPages').value),
+        remoteMarketFilter: $('remoteMarketFilter').value
+    };
+}
+
+function renderCountries() {
+    $('countryList').innerHTML = COUNTRIES.map(([value, label], index) => `
+        <label class="chip"><input type="checkbox" value="${escapeHtml(value)}" ${index === 0 ? 'checked' : ''}><span>${label}</span></label>
+    `).join('');
+}
+
+function buildScheduleOptions() {
+    $('scheduleHour').innerHTML = Array.from({ length: 24 }, (_, value) => `<option value="${value}">${String(value).padStart(2, '0')}</option>`).join('');
+    $('scheduleMinute').innerHTML = Array.from({ length: 60 }, (_, value) => `<option value="${value}">${String(value).padStart(2, '0')}</option>`).join('');
+}
+
+function applySavedConfiguration(options = {}) {
+    if (state.hydrated || !options) return;
+    if (Array.isArray(options.sources)) document.querySelectorAll('input[name="source"]').forEach(input => { input.checked = options.sources.includes(input.value); });
+    if (Array.isArray(options.countries)) document.querySelectorAll('#countryList input').forEach(input => { input.checked = options.countries.includes(input.value); });
+    if (Array.isArray(options.intelligenceSources)) document.querySelectorAll('#intelligenceCategories input').forEach(input => { input.checked = options.intelligenceSources.includes(input.value); });
+    if (Array.isArray(options.keywords)) $('keywords').value = options.keywords.join(', ');
+    if (options.lookbackDays !== undefined) $('lookbackDays').value = String(options.lookbackDays);
+    if (options.maxPages !== undefined) $('maxPages').value = String(options.maxPages);
+    if (options.remoteMarketFilter) $('remoteMarketFilter').value = options.remoteMarketFilter;
+    state.hydrated = true;
+}
+
+async function loadSources() {
     try {
-        const response = await fetch('/admin/toggle-job-aggregator-automation', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ enabled })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showNotification(data.message, 'success');
-            updateAutomationUI(enabled);
-        } else {
-            throw new Error(data.error || 'Failed to toggle automation');
-        }
+        const data = await request('/admin/job-sources');
+        state.sources = data.sources || [];
+        const selectable = state.sources.filter(source => source.active && source.name !== 'Remote Hub' && (source.type === 'rss' || /jobs\.ps/i.test(source.base_url || '')));
+        $('intelligenceCategories').innerHTML = selectable.length ? selectable.map(source => `
+            <label><input type="checkbox" value="${escapeHtml(source.id)}" checked> <span>${escapeHtml(source.name)} · ${escapeHtml(source.country_code || 'Global')}</span></label>
+        `).join('') : '<span class="muted">No compatible local sources configured.</span>';
+
+        $('sourceHealth').innerHTML = state.sources.length ? state.sources.slice(0, 8).map(source => `
+            <div class="health-item"><div class="health-name"><b>${escapeHtml(source.name)}</b><small>${escapeHtml(source.type.toUpperCase())} · ${source.last_sync ? `last synced ${new Date(source.last_sync).toLocaleDateString()}` : 'never synced'}</small></div><span class="status-pill ${source.active ? 'active' : ''}">${source.active ? 'Active' : 'Paused'}</span></div>
+        `).join('') : '<span class="muted">No sources configured.</span>';
     } catch (error) {
-        console.error('Error toggling automation:', error);
-        showNotification('Error: ' + error.message, 'error');
-        // Revert toggle if failed
-        e.target.checked = !enabled;
+        $('sourceHealth').innerHTML = `<span class="muted">${escapeHtml(error.message)}</span>`;
     }
 }
 
-function updateAutomationUI(enabled) {
-    const display = document.getElementById('automationDisplay');
-    const toggle = document.getElementById('automationToggle');
-    
-    if (display) {
-        display.textContent = enabled ? 'ACTIVE' : 'OFF';
-        display.style.color = enabled ? 'var(--success)' : 'var(--text-muted)';
-    }
-    
-    if (toggle && toggle.checked !== enabled) {
-        toggle.checked = enabled;
-    }
+function formatDuration(seconds) {
+    if (!seconds) return '—';
+    const minutes = Math.floor(seconds / 60);
+    return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
 }
 
-/**
- * Get selected countries from checkboxes
- */
-function getSelectedCountries() {
-    const checkboxes = document.querySelectorAll('#countryList input[type="checkbox"]:checked');
-    const countries = Array.from(checkboxes).map(cb => cb.value);
-    
-    // If Palestine is selected, make sure it's first
-    const palestineIndex = countries.indexOf('Palestine');
-    if (palestineIndex > 0) {
-        countries.splice(palestineIndex, 1);
-        countries.unshift('Palestine');
-    }
-    
-    return countries;
-}
-
-/**
- * Start only Remote Hub aggregation
- */
-async function startRemoteAggregation() {
-    const startRemoteBtn = document.getElementById('startRemoteBtn');
-    const stopRemoteBtn = document.getElementById('stopRemoteBtn');
-    const stopBtn = document.getElementById('stopBtn');
-    const remoteKeywordsInput = document.getElementById('remoteKeywords');
-    
-    // Parse keywords
-    const keywordsRaw = remoteKeywordsInput?.value || '';
-    const keywords = keywordsRaw.split(',')
-        .map(k => k.trim())
-        .filter(k => k.length > 0);
-        
-    const finalKeywords = keywords.length > 0 ? keywords : DEFAULT_KEYWORDS;
-    const lookbackDays = parseInt(document.getElementById('remoteLookbackDays')?.value || '7');
-    const remoteMarketFilter = document.getElementById('remoteMarketFilter')?.value || 'all';
-
-    // Update UI
-    startRemoteBtn.disabled = true;
-    startRemoteBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> DOMINATING...';
-    if (stopRemoteBtn) stopRemoteBtn.style.display = 'block';
-    if (stopBtn) stopBtn.style.display = 'block';
-    
-    updateWorkBadge('running', 'Running Remote Hub...');
-    
-    try {
-        const response = await fetch('/admin/trigger-job-aggregation', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                sources: ['remote'],
-                keywords: finalKeywords,
-                lookbackDays: lookbackDays,
-                remoteMarketFilter: remoteMarketFilter,
-                countries: ['Global']
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showNotification('Remote Hub Domination started!', 'success');
-            startStatusPolling();
-        } else {
-            throw new Error(data.error || 'Failed to start remote aggregation');
-        }
-    } catch (error) {
-        console.error('Error starting remote aggregation:', error);
-        showNotification('Error: ' + error.message, 'error');
-        startRemoteBtn.disabled = false;
-        startRemoteBtn.innerHTML = '<i class="fas fa-bolt"></i> START REMOTE AGGREGATION';
-        if (stopBtn) stopBtn.style.display = 'none';
-        updateWorkBadge('idle', 'Idle');
-    }
-}
-
-/**
- * Start the aggregation process
- */
-async function startAggregation() {
-    const startBtn = document.getElementById('startBtn');
-    const stopBtn = document.getElementById('stopBtn');
-    
-    // Get selected options
-    const countries = getSelectedCountries();
-    const deepScan = document.getElementById('deepScan')?.checked || false;
-    const maxPages = parseInt(document.getElementById('maxPages')?.value || '1');
-    const lookbackDays = parseInt(document.getElementById('lookbackDays')?.value || '0');
-    
-    // Get selected intelligence sources
-    const intelligenceSources = Array.from(document.querySelectorAll('#intelligenceCategories input[type="checkbox"]:checked'))
-        .map(cb => cb.value);
-
-    // Get selected sources
-    const sources = [];
-    if (document.getElementById('source_jooble')?.checked) sources.push('jooble');
-    if (document.getElementById('source_adzuna')?.checked) sources.push('adzuna');
-    if (document.getElementById('source_intelligence')?.checked) sources.push('intelligence');
-    if (document.getElementById('source_remote')?.checked) sources.push('remote');
-    
-    if (countries.length === 0 && !deepScan && intelligenceSources.length === 0) {
-        alert('Please select at least one country or intelligence category.');
-        return;
-    }
-    
-    if (sources.length === 0) {
-        alert('Please select at least one source (Jooble/Adzuna/Intelligence).');
-        return;
-    }
-    
-    // Update UI
-    startBtn.style.display = 'none';
-    stopBtn.style.display = 'block';
-    updateWorkBadge('running', 'Running...');
-    
-    try {
-        const response = await fetch('/admin/trigger-job-aggregation', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                countries: countries,
-                intelligenceSources: intelligenceSources,
-                keywords: DEFAULT_KEYWORDS,
-                deepScan: deepScan,
-                maxPages: maxPages,
-                lookbackDays: lookbackDays,
-                sources: sources
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showNotification('Aggregation started in background', 'success');
-            startStatusPolling();
-        } else {
-            throw new Error(data.error || 'Failed to start aggregation');
-        }
-    } catch (error) {
-        console.error('Error starting aggregation:', error);
-        showNotification('Error: ' + error.message, 'error');
-        startBtn.style.display = 'block';
-        stopBtn.style.display = 'none';
-        updateWorkBadge('idle', 'Idle');
-    }
-}
-
-/**
- * Stop the aggregation process
- */
-async function stopAggregation() {
-    try {
-        const response = await fetch('/admin/stop-job-aggregation', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            }
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showNotification('Stop request sent', 'success');
-        } else {
-            throw new Error(data.error || 'Failed to stop aggregation');
-        }
-    } catch (error) {
-        console.error('Error stopping aggregation:', error);
-        showNotification('Error: ' + error.message, 'error');
-    }
-}
-
-/**
- * Test API connections
- */
-async function testConnections() {
-    const testBtn = document.getElementById('testConnBtn');
-    const testResults = document.getElementById('testResults');
-    const adzunaResult = document.getElementById('adzunaResult');
-    const joobleResult = document.getElementById('joobleResult');
-    
-    testBtn.disabled = true;
-    testBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing...';
-    testResults.style.display = 'block';
-    adzunaResult.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing Adzuna...';
-    joobleResult.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing Jooble...';
-    
-    try {
-        const response = await fetch('/admin/test-aggregator-connections', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            }
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            const adzuna = data.results.adzuna;
-            const jooble = data.results.jooble;
-            
-            adzunaResult.innerHTML = adzuna.success 
-                ? `<i class="fas fa-check-circle" style="color:var(--success)"></i> Adzuna: ${adzuna.message}`
-                : `<i class="fas fa-times-circle" style="color:var(--danger)"></i> Adzuna: ${adzuna.message}`;
-            
-            joobleResult.innerHTML = jooble.success
-                ? `<i class="fas fa-check-circle" style="color:var(--success)"></i> Jooble: ${jooble.message}`
-                : `<i class="fas fa-times-circle" style="color:var(--danger)"></i> Jooble: ${jooble.message}`;
-        } else {
-            throw new Error(data.error || 'Test failed');
-        }
-    } catch (error) {
-        console.error('Error testing connections:', error);
-        adzunaResult.innerHTML = `<i class="fas fa-times-circle" style="color:var(--danger)"></i> Error: ${error.message}`;
-        joobleResult.innerHTML = `<i class="fas fa-times-circle" style="color:var(--danger)"></i> Error: ${error.message}`;
-    } finally {
-        testBtn.disabled = false;
-        testBtn.innerHTML = '<i class="fas fa-vial"></i> Test API Connections';
-    }
-}
-
-/**
- * Prune old jobs
- */
-async function pruneJobs() {
-    if (!confirm('Are you sure you want to delete all external jobs older than 30 days? This action cannot be undone.')) {
-        return;
-    }
-    
-    try {
-        const response = await fetch('/admin/prune-jobs', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            }
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showNotification(data.message, 'success');
-        } else {
-            throw new Error(data.error || 'Prune failed');
-        }
-    } catch (error) {
-        console.error('Error pruning jobs:', error);
-        showNotification('Error: ' + error.message, 'error');
-    }
-}
-
-/**
- * Update aggregation schedule
- */
-async function updateSchedule() {
-    const hourSelect = document.getElementById('scheduleHour');
-    const minuteSelect = document.getElementById('scheduleMinute');
-    
-    const hour = parseInt(hourSelect.value);
-    const minute = parseInt(minuteSelect.value);
-    
-    try {
-        const response = await fetch('/admin/update-job-aggregator-schedule', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ hour, minute })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showNotification(data.message, 'success');
-            document.getElementById('scheduleDisplay').textContent = 
-                `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} daily`;
-        } else {
-            throw new Error(data.error || 'Update failed');
-        }
-    } catch (error) {
-        console.error('Error updating schedule:', error);
-        showNotification('Error: ' + error.message, 'error');
-    }
-}
-
-/**
- * Load current status from server
- */
-async function loadStatus() {
-    try {
-        const response = await fetch('/admin/job-aggregation-status');
-        const data = await response.json();
-        
-        if (data.success && data.status) {
-            updateStatusUI(data.status);
-        }
-    } catch (error) {
-        console.error('Error loading status:', error);
-    }
-}
-
-/**
- * Start polling for status updates
- */
-let statusInterval = null;
-
-function startStatusPolling() {
-    if (statusInterval) return;
-    
-    statusInterval = setInterval(async () => {
-        try {
-            const response = await fetch('/admin/job-aggregation-status');
-            const data = await response.json();
-            
-            if (data.success && data.status) {
-                updateStatusUI(data.status);
-                
-                // Stop polling if not working
-                if (!data.status.isWorking) {
-                    clearInterval(statusInterval);
-                    statusInterval = null;
-                    
-                    // Reset UI
-                    document.getElementById('startBtn').style.display = 'block';
-                    const startRemoteBtn = document.getElementById('startRemoteBtn');
-                    const stopRemoteBtn = document.getElementById('stopRemoteBtn');
-                    if (startRemoteBtn) {
-                        startRemoteBtn.disabled = false;
-                        startRemoteBtn.innerHTML = '<i class="fas fa-bolt"></i> START REMOTE';
-                    }
-                    if (stopRemoteBtn) stopRemoteBtn.style.display = 'none';
-                    document.getElementById('stopBtn').style.display = 'none';
-                    updateWorkBadge('idle', 'Idle');
-                }
-            }
-        } catch (error) {
-            console.error('Error polling status:', error);
-        }
-    }, 500); // Poll every 500ms for real-time feel
-}
-
-/**
- * Update UI with current status
- */
-function updateStatusUI(status) {
-    // Update progress
-    const progressBar = document.getElementById('progressBar');
-    const progressPercent = document.getElementById('progressPercent');
-    const currentTask = document.getElementById('currentTask');
-    
-    if (progressBar) {
-        progressBar.style.width = `${status.progress || 0}%`;
-    }
-    if (progressPercent) {
-        progressPercent.textContent = `${status.progress || 0}%`;
-    }
-    if (currentTask) {
-        if (status.isWorking) {
-            currentTask.textContent = `Processing: ${status.currentCountry || '...'} (${status.completedTasks || 0}/${status.totalTasks || 0})`;
-            const ratioEl = document.getElementById('tasksRatio');
-            if (ratioEl) ratioEl.textContent = `${status.completedTasks || 0}/${status.totalTasks || 0}`;
-        } else {
-            currentTask.textContent = 'Waiting for trigger...';
-            const ratioEl = document.getElementById('tasksRatio');
-            if (ratioEl) ratioEl.textContent = '0/0';
-        }
-    }
-    
-    // Update stats
-    const jobsFoundEl = document.getElementById('jobsFound');
-    const jobsSavedEl = document.getElementById('jobsSaved');
-    
-    if (jobsFoundEl) jobsFoundEl.textContent = status.jobsFound || 0;
-    if (jobsSavedEl) jobsSavedEl.textContent = status.jobsSaved || 0;
-    
-    // Update schedule display
-    if (status.schedule) {
-        const scheduleDisplay = document.getElementById('scheduleDisplay');
-        if (scheduleDisplay) {
-            // cron format: "minute hour * * *"
-            const parts = status.schedule.split(' ');
-            if (parts.length >= 2) {
-                const minute = parts[0].padStart(2, '0');
-                const hour = parts[1].padStart(2, '0');
-                scheduleDisplay.textContent = `${hour}:${minute} daily`;
-                
-                // Also update dropdowns if they haven't been interacted with yet
-                const hourSelect = document.getElementById('scheduleHour');
-                const minuteSelect = document.getElementById('scheduleMinute');
-                if (hourSelect && !hourSelect.getAttribute('data-user-changed')) hourSelect.value = parseInt(parts[1]);
-                if (minuteSelect && !minuteSelect.getAttribute('data-user-changed')) minuteSelect.value = parseInt(parts[0]);
-            }
-        }
-    }
-    
-    // Update automation status
-    if (status.isAutoTriggerEnabled !== undefined) {
-        updateAutomationUI(status.isAutoTriggerEnabled);
-    }
-    
-    // Update work badge
-    if (status.isWorking) {
-        updateWorkBadge('running', 'Running...');
-        document.getElementById('startBtn').style.display = 'none';
-        document.getElementById('stopBtn').style.display = 'block';
-        startStatusPolling();
-    }
-    
-    // Update logs
-    updateLogs(status.logs || []);
-}
-
-/**
- * Update work badge
- */
-function updateWorkBadge(status, text) {
-    const badge = document.getElementById('workBadge');
-    if (!badge) return;
-    
-    badge.className = `badge badge-${status}`;
-    badge.textContent = text;
-}
-
-/**
- * Update logs display
- */
-function updateLogs(logs) {
-    const logContainer = document.getElementById('logBox');
-    if (!logContainer || !logs || logs.length === 0) return;
-    
-    // Only update if logs have changed
-    const currentLogs = logContainer.getAttribute('data-logs') || '';
-    const newLogsHash = JSON.stringify(logs.slice(-10));
-    
-    if (currentLogs === newLogsHash) return;
-    
-    logContainer.setAttribute('data-logs', newLogsHash);
-    
-    // Build HTML for logs
-    const html = logs.slice(-100).map(log => {
-        const time = new Date(log.timestamp).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        
-        let message = log.message;
-        let sourceBadge = '';
-        
-        // Extract source from message if it exists (e.g., "[Jobs.ps Playwright] ...")
-        const sourceMatch = message.match(/^\[(.*?)\]/);
-        if (sourceMatch) {
-            sourceBadge = `<span class="log-source">${sourceMatch[1]}</span>`;
-            message = message.replace(/^\[(.*?)\]\s*/, '');
-        }
-
-        const typeClass = log.type === 'error' ? 'log-error' : 
-                         log.type === 'warn' ? 'log-warn' : 
-                         log.type === 'debug' ? 'log-debug' : 
-                         message.toLowerCase().includes('success') || message.toLowerCase().includes('completed') ? 'log-success' : 'log-info';
-
-        return `
-            <div class="log-line ${typeClass}">
-                <span class="log-timestamp">${time}</span>
-                <div class="log-message">
-                    ${sourceBadge}
-                    ${escapeHtml(message)}
-                </div>
-            </div>
-        `;
+function renderLogs(logs = []) {
+    if (!logs.length) return;
+    const box = $('logBox');
+    box.innerHTML = logs.slice(-100).map(log => {
+        const type = ['success', 'warn', 'error'].includes(log.type) ? log.type : 'info';
+        return `<div class="log-line ${type}"><span class="log-time">${new Date(log.timestamp).toLocaleTimeString([], { hour12: false })}</span><span class="log-level">${type}</span><span>${escapeHtml(log.message)}</span></div>`;
     }).join('');
-    
-    logContainer.innerHTML = html;
-    logContainer.scrollTop = logContainer.scrollHeight;
+    box.scrollTop = box.scrollHeight;
 }
 
-/**
- * Show notification
- */
-function showNotification(message, type = 'info') {
-    // Create notification element
-    const notification = document.createElement('div');
-    notification.className = `notification notification-${type}`;
-    notification.innerHTML = `
-        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
-        ${escapeHtml(message)}
-    `;
-    
-    // Add to page
-    document.body.appendChild(notification);
-    
-    // Remove after 5 seconds
-    setTimeout(() => {
-        notification.classList.add('notification-hiding');
-        setTimeout(() => notification.remove(), 300);
-    }, 5000);
-}
-
-/**
- * Escape HTML to prevent XSS
- */
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Initialize schedule dropdowns
-document.addEventListener('DOMContentLoaded', function() {
-    const hourSelect = document.getElementById('scheduleHour');
-    if (hourSelect) {
-        for (let i = 0; i < 24; i++) {
-            const option = document.createElement('option');
-            option.value = i;
-            option.textContent = i.toString().padStart(2, '0');
-            hourSelect.appendChild(option);
-        }
-        hourSelect.value = '3'; // Default 3 AM
+function renderStatus(status) {
+    state.status = status;
+    const running = Boolean(status.isWorking);
+    const stopping = Boolean(status.stopRequested || state.sendingStop);
+    const failed = ['failed', 'error'].includes(status.lastResult);
+    let badge = 'Idle';
+    if (failed) badge = 'Needs attention';
+    if (status.lastResult === 'stopped') badge = 'Stopped';
+    if (running) badge = 'Running';
+    if (running && status.awaitingVerification) badge = 'Verification needed';
+    if (running && stopping) badge = 'Stopping';
+    $('workBadge').textContent = badge;
+    $('workDot').className = `state-dot${running ? ' running' : ''}${failed ? ' error' : ''}`;
+    $('progressPercent').textContent = `${status.progress || 0}%`;
+    $('progressBar').style.width = `${status.progress || 0}%`;
+    $('jobsFound').textContent = status.jobsFound || 0;
+    $('jobsSaved').textContent = status.jobsSaved || 0;
+    $('runTime').textContent = formatDuration(status.uptime);
+    $('runTrigger').textContent = running ? `${status.trigger || 'manual'} run` : 'No active run';
+    $('currentTask').textContent = running ? `${status.currentSource || 'Preparing'} · ${status.completedTasks || 0}/${status.totalTasks || 0}` : 'Ready for a run';
+    if (running && status.awaitingVerification && !stopping) {
+        $('currentTask').textContent = 'Complete Jobs.ps verification in Edge';
     }
+    $('startBtn').hidden = running;
+    $('stopBtn').hidden = !running;
+    $('stopBtn').disabled = stopping;
+    $('stopBtn').innerHTML = stopping
+        ? '<i class="fas fa-spinner fa-spin"></i> Stopping…'
+        : '<i class="fas fa-stop"></i> Stop run';
+    $('automationToggle').checked = Boolean(status.isAutoTriggerEnabled);
+    $('automationDescription').textContent = status.isAutoTriggerEnabled ? 'Automatic daily runs are active. Manual runs remain available when idle.' : 'Automatic runs are off. Run manually whenever you want.';
+    $('timezoneDisplay').textContent = status.timezone || 'Europe/Paris';
+    if (status.schedule) {
+        const [minute, hour] = status.schedule.split(' ').map(Number);
+        $('scheduleHour').value = String(hour);
+        $('scheduleMinute').value = String(minute);
+    }
+    applySavedConfiguration(status.autoOptions);
+    renderLogs(status.logs);
+}
+
+async function loadStatus() {
+    const requestId = ++state.statusRequest;
+    clearTimeout(state.pollTimer);
+    try {
+        const data = await request('/admin/job-aggregation-status');
+        if (requestId !== state.statusRequest) return;
+        const finished = state.status?.isWorking && !data.status?.isWorking;
+        renderStatus(data.status || {});
+        if (finished) await loadHistory();
+    } catch (error) {
+        if (requestId === state.statusRequest) toast(error.message);
+    } finally {
+        if (requestId === state.statusRequest) {
+            state.pollTimer = setTimeout(loadStatus, state.status?.isWorking ? 2000 : 8000);
+        }
+    }
+}
+
+async function loadHistory() {
+    try {
+        const data = await request('/admin/job-aggregation-runs?limit=12');
+        $('runHistory').innerHTML = data.runs.length ? data.runs.map(run => {
+            const duration = run.finished_at ? Math.max(0, Math.round((new Date(run.finished_at) - new Date(run.started_at)) / 1000)) : null;
+            return `<div class="history-item"><div class="history-main"><b>${escapeHtml(run.trigger_type === 'automatic' ? 'Automatic run' : 'Manual run')}</b><small>${new Date(run.started_at).toLocaleString()} · ${run.jobs_saved || 0} published${duration !== null ? ` · ${formatDuration(duration)}` : ''}</small></div><span class="status-pill ${escapeHtml(run.status)}">${escapeHtml(run.status)}</span></div>`;
+        }).join('') : '<span class="muted">No completed runs yet.</span>';
+    } catch (error) { $('runHistory').innerHTML = `<span class="muted">${escapeHtml(error.message)}</span>`; }
+}
+
+async function startRun() {
+    const config = currentConfiguration();
+    if (!config.sources.length) return toast('Select at least one source.');
+    $('startBtn').disabled = true;
+    try {
+        const data = await request('/admin/trigger-job-aggregation', { method: 'POST', body: JSON.stringify(config) });
+        toast(data.message || 'Aggregation started.');
+        await loadStatus();
+        await loadHistory();
+    } catch (error) { toast(error.message); }
+    finally { $('startBtn').disabled = false; }
+}
+
+async function stopRun() {
+    state.sendingStop = true;
+    renderStatus(state.status);
+    try {
+        const data = await request('/admin/stop-job-aggregation', { method: 'POST', body: '{}' });
+        toast(data.message);
+    } catch (error) {
+        toast(error.message);
+    } finally {
+        state.sendingStop = false;
+        await loadStatus();
+    }
+}
+
+async function testConnections() {
+    const button = $('testConnBtn');
+    button.disabled = true;
+    $('connectionResults').hidden = false;
+    $('connectionResults').innerHTML = '<span class="muted">Testing without importing jobs…</span>';
+    try {
+        const data = await request('/admin/test-aggregator-connections', { method: 'POST', body: '{}' });
+        $('connectionResults').innerHTML = Object.entries(data.results).map(([name, result]) => `<div class="connection-item"><span><i class="fas fa-${result.success ? 'check-circle ok' : 'times-circle bad'}"></i> <b>${escapeHtml(name)}</b></span><span>${escapeHtml(result.message)}</span></div>`).join('');
+    } catch (error) { $('connectionResults').innerHTML = `<span class="muted">${escapeHtml(error.message)}</span>`; }
+    finally { button.disabled = false; }
+}
+
+async function toggleAutomation() {
+    const enabled = $('automationToggle').checked;
+    try { const data = await request('/admin/toggle-job-aggregator-automation', { method: 'POST', body: JSON.stringify({ enabled }) }); toast(data.message); }
+    catch (error) { $('automationToggle').checked = !enabled; toast(error.message); }
+}
+
+async function saveAutomation() {
+    const config = currentConfiguration();
+    try {
+        await request('/admin/update-job-aggregator-auto-config', { method: 'POST', body: JSON.stringify(config) });
+        await request('/admin/update-job-aggregator-schedule', { method: 'POST', body: JSON.stringify({ hour: Number($('scheduleHour').value), minute: Number($('scheduleMinute').value) }) });
+        toast('Automatic settings saved.');
+        state.hydrated = true;
+    } catch (error) { toast(error.message); }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    renderCountries(); buildScheduleOptions();
+    $('startBtn').addEventListener('click', startRun);
+    $('stopBtn').addEventListener('click', stopRun);
+    $('testConnBtn').addEventListener('click', testConnections);
+    $('automationToggle').addEventListener('change', toggleAutomation);
+    $('saveAutomationBtn').addEventListener('click', saveAutomation);
+    $('refreshSourcesBtn').addEventListener('click', loadSources);
+    $('refreshHistoryBtn').addEventListener('click', loadHistory);
+    // Source controls must exist before saved automatic selections are restored.
+    await loadSources();
+    await Promise.all([loadHistory(), loadStatus()]);
 });

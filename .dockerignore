@@ -16,3 +16,7 @@ public/styling/uploads/*
 public/images/*
 !public/images/logo.jpg
 # No longer using local flags folder
+tmp
+.browser-data
+.env.*
+.github

@@ -15,6 +15,7 @@ function harness(job) {
     require(name) {
       if (name === 'express') return { Router: () => router };
       if (name === 'crypto' || name === 'path' || name === 'bcryptjs') return require(name);
+      if (name.endsWith('middleware/directAccess')) return require('../middleware/directAccess');
       if (name.endsWith('directAccessKey')) return keys;
       if (name.endsWith('logger')) return { error() {} };
       if (name.endsWith('manager')) return { logLiveEvent() {} };
@@ -47,7 +48,7 @@ function harness(job) {
     async call(method, body = {}) {
       let result;
       const res = { set() {}, status() { return this; }, json(value) { result = value; return this; } };
-      await handlers[method]({ body, params: { jobId: '1' } }, res);
+      await handlers[method]({ body, session: { userId: 1 }, params: { jobId: '1' } }, res);
       return result;
     }, updates: () => updates
   };
@@ -82,10 +83,10 @@ test('legacy hash-only passwords are preserved', async () => {
 
 test('simultaneous provisioning requests preserve the first saved password', async () => {
   const h = harness({ id: 1, title: 'Concurrent' });
-  const responses = await Promise.all(['first-password', 'second-password'].map(customKey =>
+  const responses = await Promise.all(['first-password-01', 'second-password-02'].map(customKey =>
     h.call('post /admin/generate-job-access-key', { jobId: 1, customKey })));
-  assert.equal(responses[0].accessKey, 'first-password');
-  assert.equal(responses[1].accessKey, 'first-password');
+  assert.equal(responses[0].accessKey, 'first-password-01');
+  assert.equal(responses[1].accessKey, 'first-password-01');
   assert.equal(h.updates(), 1);
 });
 

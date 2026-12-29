@@ -51,8 +51,9 @@ module.exports = function registerJobsRoutes(app, pool, {
   router.get('/jobs/:jobId/check-access', async (req, res) => {
     const { jobId } = req.params;
     
-    // Check if authorized
-    let isAuthorized = (req.session.userId && (req.session.userType === 'employer' || req.session.userType === 'admin'));
+    res.set('Cache-Control','no-store');
+    const ownerId = req.session.userType === 'employer' ? req.session.userId : null;
+    let isAuthorized = !!req.session.userId && req.session.userType === 'admin';
     
     if (!isAuthorized && req.session.jobAccess && req.session.jobAccess[jobId]) {
       const accessData = req.session.jobAccess[jobId];
@@ -67,7 +68,7 @@ module.exports = function registerJobsRoutes(app, pool, {
       }
     }
     
-    if (!isAuthorized) {
+    if (!isAuthorized && !ownerId) {
       return res.json({ success: true, authorized: false });
     }
 
@@ -79,28 +80,28 @@ module.exports = function registerJobsRoutes(app, pool, {
         `SELECT 
           views_count, 
           (SELECT COUNT(*) FROM applications WHERE job_id = $1) as applicants_count 
-         FROM jobs WHERE id = $1`,
-        [jobId]
+         FROM jobs WHERE id = $1 AND ($2::boolean OR employer_id=$3)`,
+        [jobId, isAuthorized, ownerId]
       );
-      
-      res.json({ 
-        success: true, 
+      if (!stats.rowCount) return res.json({ success: true, authorized: false });
+      res.json({
+        success: true,
         authorized: true, 
         stats: stats.rows[0] || { views_count: 0, applicants_count: 0 } 
       });
     } catch (err) {
       logger.error('Error fetching job stats for check-access:', err);
-      res.json({ success: true, authorized: true, stats: { views_count: 0, applicants_count: 0 } });
+      res.status(503).json({ success: false, authorized: false });
     } finally {
       if (client) client.release();
     }
   });
 
-  router.post('/jobs/:jobId/verify-access', async (req, res) => {
+  router.post('/jobs/:jobId/verify-access', ...require('../middleware/directAccess').attempts, async (req, res) => {
     const { jobId } = req.params;
     const { accessKey } = req.body;
 
-    if (!jobId || !accessKey) {
+    if (!/^[1-9]\d{0,9}$/.test(jobId) || typeof accessKey !== 'string' || !accessKey || Buffer.byteLength(accessKey)>72) {
       return res.status(400).json({ success: false, error: 'Job ID and Access Key are required.' });
     }
 
@@ -108,7 +109,7 @@ module.exports = function registerJobsRoutes(app, pool, {
     try {
       client = await pool.connect();
       const result = await client.query(
-        'SELECT id, access_key_hash, is_direct_access_enabled, title FROM jobs WHERE id = $1',
+        'SELECT id, access_key_hash, is_direct_access_enabled, access_version, title FROM jobs WHERE id = $1 AND (access_expires_at IS NULL OR access_expires_at>now())',
         [jobId]
       );
 
@@ -133,7 +134,7 @@ module.exports = function registerJobsRoutes(app, pool, {
         req.session.jobAccess = {};
       }
       req.session.jobAccess[jobId] = {
-        unlockedAt: Date.now()
+        version: job.access_version, unlockedAt: Date.now()
       };
       
       // Also set some user-like properties for the session if not logged in
@@ -681,7 +682,10 @@ module.exports = function registerJobsRoutes(app, pool, {
       await autoCloseExpiredJobs();
       client = await pool.connect();
       const updateResult = await client.query(
-        'UPDATE jobs SET external_apply_clicks = COALESCE(external_apply_clicks, 0) + 1 WHERE id = $1 RETURNING external_apply_clicks',
+        `UPDATE jobs
+         SET external_apply_clicks = COALESCE(external_apply_clicks, 0) + 1
+         WHERE id = $1 AND external_apply_url IS NOT NULL
+         RETURNING external_apply_clicks`,
         [jobId]
       );
       if (updateResult.rowCount === 0) {
@@ -791,7 +795,7 @@ module.exports = function registerJobsRoutes(app, pool, {
         return res.status(400).json({ success: false, error: 'Proposal message is required.' });
       }
 
-      const jobResult = await client.query('SELECT id, title, employer_id, status, job_type, currency FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
+      const jobResult = await client.query('SELECT id, title, employer_id, status, job_type, currency, is_external, external_apply_url FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
       const job = jobResult.rows[0];
 
       if (!job) {
@@ -801,6 +805,15 @@ module.exports = function registerJobsRoutes(app, pool, {
       if (!job.status || job.status.toLowerCase() !== 'open') {
         await client.query('ROLLBACK');
         return res.status(400).json({ success: false, error: 'Cannot apply to a job that is not open.' });
+      }
+
+      if (job.is_external || job.external_apply_url) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          success: false,
+          error: 'This job accepts applications on the external employer website.',
+          externalApplyUrl: job.external_apply_url || null
+        });
       }
 
       if (job.job_type === 'Full-time' || job.job_type === 'Part-time' || job.job_type === 'Internship' || job.job_type === 'Temporary') {
@@ -838,8 +851,8 @@ module.exports = function registerJobsRoutes(app, pool, {
 
       await client.query('COMMIT');
 
-      // Trigger AI evaluation in the background if it's an external job
-      if (job.is_external || !job.employer_id) {
+      // Trigger AI evaluation for jobs without a linked Hirly employer.
+      if (!job.employer_id) {
           const aiEvalService = req.app.get('aiEvaluationService');
           if (aiEvalService) {
               aiEvalService.analyzeApplication(applicationId).catch(err => {

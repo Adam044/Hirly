@@ -203,6 +203,7 @@
     <script src="/language/applicants-page-translations.js"></script>
     <script src="/language/categories-professions-translations.js"></script>
     <script src="/language/cities-translations.js"></script>
+    <link rel="stylesheet" href="/styling/direct-access.css">
 </head>
 <body class="bg-gray-bg text-dark font-sans h-screen overflow-hidden flex flex-col">
     <!-- Header will be loaded by components.js (Preserved) -->
@@ -888,7 +889,7 @@
                     if (applicantsResponse.status === 403) {
                         const gate = document.getElementById('secureAccessGate');
                         if (gate) {
-                            gate.classList.remove('hidden');
+                            gate.showModal();
                             const mainContent = document.getElementById('mainContent');
                             if (mainContent) mainContent.style.opacity = '0';
                             return;
@@ -903,6 +904,10 @@
                         status: app.status === 'viewed' ? 'pending' : app.status
                     }));
                     currentJobData = jobData;
+                    if (jobData.imported) {
+                        if (keepJobOpenCheckbox) keepJobOpenCheckbox.parentElement.style.display = 'none';
+                        document.querySelectorAll('input[name="bulkActionType"]:not([value="all"])').forEach(el => el.disabled = true);
+                    }
                     
                     if (currentJobData && jobTitleDisplay) {
                         jobTitleDisplay.textContent = currentJobData.title;
@@ -1184,7 +1189,8 @@
                         const name = `${app.first_name} ${app.last_name}`.toLowerCase();
                         const role = (app.profession || '').toLowerCase();
                         const city = (app.city || '').toLowerCase();
-                        if (!name.includes(currentSearchQuery) && !role.includes(currentSearchQuery) && !city.includes(currentSearchQuery)) return false;
+                        const contact = app.imported ? [app.email, app.phone, app.phone?.replace(/\D/g, '')] : [];
+                        if (![name, role, city, ...contact].some(value => value?.toLowerCase().includes(currentSearchQuery))) return false;
                     }
 
                     // Sidebar Filters
@@ -1267,7 +1273,7 @@
                     el.onclick = () => selectApplicant(app.id); // PRESERVED JS HOOK
                     
                     // Robust avatar fallback logic
-                    const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(app.first_name + ' ' + app.last_name)}&background=random`;
+                    const fallbackUrl = app.imported ? "/assets/imported-candidate.svg" : `https://ui-avatars.com/api/?name=${encodeURIComponent(app.first_name + ' ' + app.last_name)}&background=random`;
                     let avatarUrl = (app.profile_picture && app.profile_picture !== 'null' && app.profile_picture !== 'undefined' && app.profile_picture !== '') 
                         ? app.profile_picture 
                         : fallbackUrl;
@@ -1340,7 +1346,7 @@
                 if (!app) return;
                 
                 // Robust avatar fallback logic
-                const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(app.first_name + ' ' + app.last_name)}&background=random`;
+                const fallbackUrl = app.imported ? "/assets/imported-candidate.svg" : `https://ui-avatars.com/api/?name=${encodeURIComponent(app.first_name + ' ' + app.last_name)}&background=random`;
                 let avatarUrl = (app.profile_picture && app.profile_picture !== 'null' && app.profile_picture !== 'undefined' && app.profile_picture !== '') 
                     ? app.profile_picture 
                     : fallbackUrl;
@@ -1356,7 +1362,7 @@
                 
                 if (app.status === 'pending' || app.status === 'viewed') {
                     actionButtons = `
-                        <button class="${btnClass} border border-primary text-primary hover:bg-primary-dark hover:text-white hover:border-primary-dark shadow-primary/20" onclick="window.triggerInterview(${app.id})">
+                        <button style="${app.imported ? 'display:none' : ''}" class="${btnClass} border border-primary text-primary hover:bg-primary-dark hover:text-white hover:border-primary-dark shadow-primary/20" onclick="window.triggerInterview(${app.id})">
                             <i class="fas fa-calendar-check"></i> ${translate('interview_btn', 'Interview')}
                         </button>
                         <button class="${btnClass} border border-danger text-danger hover:bg-danger hover:text-white hover:border-danger shadow-danger/20" onclick="window.triggerReject(${app.id})">
@@ -1380,7 +1386,7 @@
                     `;
                 } else if (app.status === 'shortlisted') {
                      actionButtons = `
-                        <button class="${btnClass} border border-primary text-primary hover:bg-primary-dark hover:text-white hover:border-primary-dark shadow-primary/20" onclick="window.triggerInterview(${app.id})">
+                        <button style="${app.imported ? 'display:none' : ''}" class="${btnClass} border border-primary text-primary hover:bg-primary-dark hover:text-white hover:border-primary-dark shadow-primary/20" onclick="window.triggerInterview(${app.id})">
                             <i class="fas fa-calendar-check"></i> ${translate('interview_btn', 'Interview')}
                         </button>
                         <button class="${btnClass} border border-danger text-danger hover:bg-danger hover:text-white hover:border-danger shadow-danger/20" onclick="window.triggerReject(${app.id})">
@@ -1445,7 +1451,7 @@
                                             <span class="inline-block px-4 py-1.5 rounded-full text-sm font-bold uppercase ring-2 ${getStatusColorClass(app.status)} shadow-sm">${statusText}</span>
                                         </div>
                                         <div class="flex gap-3 mt-1 sm:mt-0">
-                                            <a href="${app.slug ? `/${app.slug}` : `/profile.html?id=${app.professional_id}`}" target="_blank" class="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors shadow-md transform hover:scale-105" title="${translate('view_full_profile_tooltip', 'View Full Profile')}">
+                                            <a style="${app.imported ? 'display:none' : ''}" href="${app.slug ? `/${app.slug}` : `/profile.html?id=${app.professional_id}`}" target="_blank" class="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors shadow-md transform hover:scale-105" title="${translate('view_full_profile_tooltip', 'View Full Profile')}">
                                                 <i class="fas fa-external-link-alt fa-lg"></i>
                                             </a>
                                             <button class="w-11 h-11 flex items-center justify-center rounded-xl transition-colors shadow-md transform hover:scale-105 ${isStarred ? 'bg-warning/15 text-warning hover:bg-warning/25' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}" 
@@ -1858,7 +1864,7 @@
                     const payload = { status, ...additionalPayload };
                     if (reason) payload.rejectionReason = reason;
                     
-                    const res = await fetch(`/api/applications/${appId}/status`, {
+                    const res = await fetch(currentJobData?.imported ? `/api/jobs/${currentJobId}/imports/${appId}/status` : `/api/applications/${appId}/status`, {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
@@ -1880,7 +1886,9 @@
                             }
                         }
                         
-                        if (data.emailSent === false) {
+                        if (currentJobData?.imported) {
+                            showToast('Stage updated. No email sent.', 'success');
+                        } else if (data.emailSent === false) {
                             showToast('Status updated, but the notification email could not be sent.', 'error');
                         } else if (status === 'interviewing') {
                             showToast('Interview invitation sent!', 'success');
@@ -2160,58 +2168,14 @@
         });
     </script>
     
-    <!-- Secure Direct Access Gate -->
-    <div id="secureAccessGate" class="fixed inset-0 z-[99999] bg-slate-900 flex items-center justify-center p-4 hidden">
-        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden animate-slide-up ring-1 ring-slate-200">
-            <div class="p-8 text-center space-y-8">
-                <!-- Branding -->
-                <div class="w-16 h-16 mx-auto bg-slate-900 rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 hover:rotate-0 transition-transform duration-500">
-                    <i class="fas fa-shield-alt text-3xl text-emerald-400"></i>
-                </div>
-                
-                <div class="space-y-2">
-                    <h2 class="text-2xl font-black text-slate-900 tracking-tight">Secure Access</h2>
-                    <p class="text-sm text-slate-500 font-medium leading-relaxed">Enter the secure access key that was provisioned to you to unlock these applications.</p>
-                </div>
-
-                <div class="space-y-4 text-left">
-                    <div class="space-y-1">
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Secure Access Key</label>
-                        <div class="relative">
-                            <input type="password" id="directAccessKey" class="w-full px-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-slate-900 focus:bg-white focus:outline-none transition-all text-center text-xl font-bold tracking-[0.5em] text-slate-900 placeholder-slate-300" placeholder="••••••••">
-                            <div class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none">
-                                <i class="fas fa-key"></i>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="accessErrorMessage" class="text-[11px] text-red-500 font-black uppercase tracking-wider text-center hidden bg-red-50 py-2 rounded-lg border border-red-100">
-                        <i class="fas fa-exclamation-triangle mr-1"></i> Invalid access key.
-                    </div>
-                </div>
-
-                <button id="verifyAccessBtn" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold uppercase tracking-widest hover:bg-black transition-all flex items-center justify-center gap-3 shadow-xl shadow-slate-200 group">
-                    <i class="fas fa-lock-open group-hover:scale-110 transition-transform"></i>
-                    <span>Unlock Applications</span>
-                </button>
-
-                <div class="pt-6 border-t border-slate-50 flex items-center justify-center gap-2">
-                    <i class="fas fa-check-circle text-emerald-500 text-[10px]"></i>
-                    <p class="text-[9px] text-slate-400 uppercase font-black tracking-widest">Verified by Hirly Protocol</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
+    <script src="/js/direct-access.js" data-view="applicants"></script>
     <script>
         // --- Secure Direct Access Logic ---
         (function() {
             const urlParams = new URLSearchParams(window.location.search);
             const isDirectMode = urlParams.get('mode') === 'direct';
-            const jobId = urlParams.get('job_id');
+            const jobId = urlParams.get('job_id') || urlParams.get('jobId');
             const gate = document.getElementById('secureAccessGate');
-            const keyInput = document.getElementById('directAccessKey');
-            const verifyBtn = document.getElementById('verifyAccessBtn');
-            const errorMsg = document.getElementById('accessErrorMessage');
 
             if (isDirectMode && jobId) {
                 // Initial check: if already authorized, don't show the gate
@@ -2220,7 +2184,7 @@
                     .then(data => {
                         if (data.authorized) {
                             // Already authorized, ensure UI is visible
-                            gate.classList.add('hidden');
+                            gate.close();
                             document.documentElement.setAttribute('data-unlocked', 'true');
                             
                             // Update Intel Pill if in direct mode
@@ -2240,7 +2204,7 @@
                             }
                         } else {
                             // Not authorized, show gate
-                            gate.classList.remove('hidden');
+                            gate.showModal();
                             const mainContent = document.getElementById('mainContent');
                             if (mainContent) mainContent.style.opacity = '0';
                         }
@@ -2248,57 +2212,11 @@
                     .catch(err => {
                         console.error('Initial access check failed:', err);
                         // Fallback: show gate just in case
-                        gate.classList.remove('hidden');
+                        gate.showModal();
                     });
                 
                 // Listen for verification
-                verifyBtn.addEventListener('click', async () => {
-                    const accessKey = keyInput.value.trim();
-                    if (!accessKey) return;
 
-                    verifyBtn.disabled = true;
-                    verifyBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking...';
-                    errorMsg.classList.add('hidden');
-
-                    try {
-                        const response = await fetch(`/api/jobs/${jobId}/verify-access`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ accessKey })
-                        });
-
-                        const data = await response.json();
-                        if (data.success) {
-                            // Success! Unlock the UI
-                            gate.classList.add('hidden');
-                            document.documentElement.setAttribute('data-unlocked', 'true');
-                            if (mainContent) {
-                                mainContent.style.opacity = '1';
-                                mainContent.classList.add('animate-fade-in');
-                            }
-                            // The actual applicants list will be fetched by the main script's init()
-                            // We might need to trigger it if it already failed due to 401
-                            if (window.location.search.includes('mode=direct')) {
-                                // Reload to ensure all session variables are properly set and API calls work
-                                window.location.reload();
-                            }
-                        } else {
-                            errorMsg.classList.remove('hidden');
-                            keyInput.classList.add('border-red-500');
-                            setTimeout(() => keyInput.classList.remove('border-red-500'), 500);
-                        }
-                    } catch (err) {
-                        console.error('Access verification failed:', err);
-                    } finally {
-                        verifyBtn.disabled = false;
-                        verifyBtn.innerHTML = '<i class="fas fa-lock-open"></i> Unlock Applications';
-                    }
-                });
-
-                // Enter key support
-                keyInput.addEventListener('keypress', (e) => {
-                    if (e.key === 'Enter') verifyBtn.click();
-                });
             }
         })();
     </script>

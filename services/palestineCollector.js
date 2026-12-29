@@ -1,284 +1,161 @@
-const { chromium } = require('playwright');
-const logger = require('../utils/logger');
+const { chromium } = require('playwright-extra');
+const StealthPlugin = require('puppeteer-extra-plugin-stealth');
+const path = require('node:path');
+const fs = require('node:fs');
+const { spawn } = require('node:child_process');
+const { setTimeout: delay } = require('node:timers/promises');
 
-/**
- * Jobs.ps Playwright Browser Engine
- * Uses real browser automation to bypass 403 Forbidden errors.
- */
+// Persistent Edge profile shared with scripts/warmup-palestine.js so a manual
+// Cloudflare solve is remembered across runs.
+const USER_DATA_DIR = path.resolve('.browser-data', 'edge');
+
+// Cloudflare Turnstile blocks browsers driven by automation. Apply the stealth
+// evasions (webdriver flag, chrome runtime/csi/loadTimes, plugins, mimeTypes,
+// WebGL vendor, permissions, iframe.contentWindow, codecs, ...).
+// `user-agent-override` is dropped on purpose: it rewrites client hints to
+// Google-Chrome brands, which would clash with Edge's authentic UA + sec-ch-ua.
+const stealth = StealthPlugin();
+stealth.enabledEvasions.delete('user-agent-override');
+chromium.use(stealth);
+
+// Launch options shared by every Playwright open of the persistent profile.
+const CONTEXT_OPTIONS = {
+    channel: 'msedge',
+    headless: false,
+    timeout: 60000,
+    viewport: null,
+    // Drop Playwright's default automation flag; the stealth plugin also masks
+    // navigator.webdriver and the other CDP fingerprints.
+    ignoreDefaultArgs: ['--enable-automation'],
+    args: [
+        '--disable-blink-features=AutomationControlled',
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-infobars',
+        '--start-maximized'
+    ]
+};
+
+// Resolve the real Microsoft Edge binary. We need it to run a browser that is
+// NOT driven by Playwright/CDP, so Cloudflare trusts it enough to pass.
+function findEdgeExecutable() {
+    const roots = [process.env['ProgramFiles(x86)'], process.env['ProgramFiles'], process.env['LOCALAPPDATA']];
+    for (const root of roots) {
+        if (!root) continue;
+        const candidate = path.join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe');
+        try { if (fs.existsSync(candidate)) return candidate; } catch { /* ignore */ }
+    }
+    return null;
+}
+
+// Open a genuine, non-automated Edge window on the shared profile and resolve
+// once the user closes it. Cloudflare trusts this browser, so the solved
+// cf_clearance cookie is written into the profile the collector later reuses.
+function launchPlainEdge(url, onLog = () => {}) {
+    const exe = findEdgeExecutable();
+    if (!exe) return Promise.reject(new Error('Microsoft Edge executable not found.'));
+    onLog('[Jobs.ps] Opening a real Microsoft Edge window — solve the Cloudflare box, then CLOSE the window to continue.', 'warn');
+    return new Promise((resolve, reject) => {
+        const child = spawn(exe, [
+            `--user-data-dir=${USER_DATA_DIR}`,
+            '--start-maximized',
+            '--no-first-run',
+            '--no-default-browser-check',
+            url
+        ], { stdio: 'ignore' });
+        const timer = setTimeout(() => { try { child.kill(); } catch { /* ignore */ } resolve(); }, 5 * 60 * 1000);
+        child.once('error', (err) => { clearTimeout(timer); reject(err); });
+        child.once('exit', () => { clearTimeout(timer); resolve(); });
+    });
+}
+
 class PalestineCollector {
     constructor(addLog, dbPool) {
         this.addLog = addLog;
         this.dbPool = dbPool;
-        this.browser = null;
         this.context = null;
-        this.activePage = null;
-        this.shouldStop = false;
     }
 
-    async initBrowser(forceFresh = false) {
-        if (!this.browser) {
-            const path = require('path');
-            const fs = require('fs');
-            const userDataDir = path.join(process.cwd(), '.browser-data');
-            
-            // If we are stuck in a loop, clearing the session data is often the only way
-            if (forceFresh && fs.existsSync(userDataDir)) {
-                this.addLog('[Playwright] ⚠️ Stuck loop detected. Clearing browser session data...', 'warn');
-                try {
-                    fs.rmSync(userDataDir, { recursive: true, force: true });
-                } catch (e) {
-                    this.addLog(`[Playwright] Failed to clear session data: ${e.message}`, 'error');
-                }
-            }
-
-            if (!fs.existsSync(userDataDir)) fs.mkdirSync(userDataDir, { recursive: true });
-
-            this.addLog('[Playwright] Launching Persistent Chrome (Stealth Mode)...');
-            
-            this.browser = await chromium.launchPersistentContext(userDataDir, {
-                headless: false,
-                channel: 'chrome',
-                args: [
-                    '--window-position=0,0',
-                    '--window-size=1920,1080',
-                    '--start-maximized',
-                    '--disable-notifications',
-                    '--no-first-run',
-                    '--disable-blink-features=AutomationControlled',
-                    // REMOVED: --no-sandbox, --disable-setuid-sandbox as they trigger warnings
-                    // REMOVED: --disable-web-security as it can be a bot signal
-                ],
-                ignoreDefaultArgs: ['--enable-automation'],
-                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-                viewport: { width: 1920, height: 1080 },
-                deviceScaleFactor: 1,
-                hasTouch: false,
-                isMobile: false,
-                javaScriptEnabled: true,
-                locale: 'en-US', // Fixed: Playwright expects a single locale string
-                timezoneId: 'Asia/Gaza'
-            });
-
-            this.context = this.browser; 
-            
-            // Set default timeouts
-            this.context.setDefaultTimeout(60000);
-            this.context.setDefaultNavigationTimeout(60000);
-
-            await this.context.addInitScript(() => {
-                // 1. Fully mask webdriver
-                Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
-                
-                // 2. Mock hardware concurrency and languages
-                Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
-                Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en', 'ar'] });
-
-                // 3. Mock plugins (Empty but present, like real Chrome)
-                Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
-
-                // 4. Mock permissions
-                const originalQuery = window.navigator.permissions.query;
-                window.navigator.permissions.query = (parameters) => (
-                    parameters.name === 'notifications' ?
-                        Promise.resolve({ state: Notification.permission }) :
-                        originalQuery(parameters)
-                );
-
-                // 5. Subtle Chrome identification
-                window.chrome = {
-                    runtime: {},
-                    loadTimes: function() {},
-                    csi: function() {},
-                    app: {}
-                };
-
-                // 6. WebGL Vendor/Renderer masking
-                const getParameter = WebGLRenderingContext.prototype.getParameter;
-                WebGLRenderingContext.prototype.getParameter = function(parameter) {
-                    if (parameter === 37445) return 'Intel Inc.';
-                    if (parameter === 37446) return 'Intel(R) Iris(TM) Graphics 6100';
-                    return getParameter.apply(this, arguments);
-                };
-            });
-            
-            this.addLog('[Playwright] Stability Context Ready');
-        }
+    async detectChallenge(page, response) {
+        if (response && await response.headerValue('cf-mitigated').catch(() => null) === 'challenge') return true;
+        const selectorHit = await page
+            .locator('#challenge-form, #cf-challenge-running, #challenge-stage, .cf-turnstile, iframe[src*="challenges.cloudflare.com"]')
+            .first()
+            .isVisible()
+            .catch(() => false);
+        if (selectorHit) return true;
+        return /^just a moment/i.test(await page.title().catch(() => ''));
     }
 
-    /**
-     * Consolidates challenge handling (Auto + Manual Fallback)
-     */
-    async handleChallenge(page, contextName = 'General') {
-        let title = '';
-        try { title = await page.title(); } catch (e) { title = 'Error'; }
-        
-        const checkChallenge = async () => {
-            try {
-                const currentTitle = await page.title();
-                const content = await page.content();
-                return currentTitle.includes('Just a moment') || 
-                       currentTitle.includes('Cloudflare') || 
-                       currentTitle.includes('Security Check') ||
-                       content.includes('cf-turnstile') ||
-                       content.includes('challenges.cloudflare.com') ||
-                       currentTitle === 'Error';
-            } catch (e) {
-                return true;
-            }
-        };
-
-        if (!(await checkChallenge())) return true;
-
-        this.addLog(`[Jobs.ps Playwright] [${contextName}] 🛡️ Security challenge detected.`, 'warn');
-
-        // 1. Try Auto-solve first (5 attempts)
-        for (let i = 0; i < 5; i++) {
-            this.addLog(`[Jobs.ps Playwright] [${contextName}] Auto-solve attempt ${i+1}/5...`);
-            
-            try {
-                const frames = page.frames();
-                for (const frame of frames) {
-                    try {
-                        const fContent = await frame.content().catch(() => '');
-                        if (fContent.includes('cf-turnstile') || frame.url().includes('challenges.cloudflare.com')) {
-                            const checkbox = await frame.$('#challenge-stage, .ctp-checkbox-container, .cf-turnstile-wrapper');
-                            if (checkbox) {
-                                const rect = await checkbox.boundingBox();
-                                if (rect) {
-                                    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 15 });
-                                    await page.waitForTimeout(500);
-                                    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
-                                    await page.waitForTimeout(5000);
-                                }
-                            }
-                        }
-                    } catch (frameErr) {}
-                }
-            } catch (e) {}
-
-            await page.waitForTimeout(3000);
-            if (!(await checkChallenge())) {
-                this.addLog(`[Jobs.ps Playwright] [${contextName}] ✅ Auto-solve successful!`);
-                return true;
-            }
+    async handleChallenge(page, response, options) {
+        if (!await this.detectChallenge(page, response)) {
+            if (response && !response.ok()) throw new Error(`Jobs.ps returned HTTP ${response.status()}.`);
+            return;
         }
+        throw new Error(options.isAuto
+            ? 'Jobs.ps requires Cloudflare verification. Run the aggregation once manually to solve it.'
+            : 'Jobs.ps Cloudflare verification is still required.');
+    }
 
-        // 2. Manual Fallback
-        this.addLog(`[Jobs.ps Playwright] [${contextName}] ⚠️ AUTO-SOLVE FAILED. SWITCHING TO MANUAL MODE.`, 'warn');
-        this.addLog(`[Jobs.ps Playwright] 🔴 ATTENTION: Please solve the Cloudflare challenge in the browser window NOW!`, 'error');
-        this.addLog(`[Jobs.ps Playwright] Waiting for manual verification... (Max 2 minutes)`);
+    async launchContext() {
+        this.addLog('[Jobs.ps] Opening Microsoft Edge.');
+        return chromium.launchPersistentContext(USER_DATA_DIR, CONTEXT_OPTIONS);
+    }
 
-        const startTime = Date.now();
-        const timeout = 120000; // 2 minutes
-
-        while (Date.now() - startTime < timeout) {
-            if (this.shouldStop) return false;
-            
-            await page.waitForTimeout(3000);
-            if (!(await checkChallenge())) {
-                this.addLog(`[Jobs.ps Playwright] [${contextName}] 🎉 Solve detected! Verifying session stability...`, 'success');
-                
-                // CRITICAL: Wait for the page to actually load after the challenge clears
-                try {
-                    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
-                    
-                    // If we are still on a challenge-like page or the loop continues, try a reload
-                    if (await checkChallenge()) {
-                        this.addLog(`[Jobs.ps Playwright] Loop detected. Forcing page reload...`, 'warn');
-                        await page.reload({ waitUntil: 'domcontentloaded' });
-                        await page.waitForTimeout(5000);
-                    }
-                } catch (e) {}
-
-                if (!(await checkChallenge())) {
-                    this.addLog(`[Jobs.ps Playwright] [${contextName}] ✅ Manual verification confirmed! Proceeding...`, 'success');
-                    return true;
-                }
-            }
-
-            // Periodic reminder
-            const elapsed = Math.floor((Date.now() - startTime) / 1000);
-            if (elapsed > 0 && elapsed % 20 === 0) {
-                this.addLog(`[Jobs.ps Playwright] Still waiting for manual solve... (${elapsed}s elapsed). Please ensure you click the checkbox.`, 'warn');
-            }
+    // Cloudflare Turnstile never validates inside a Playwright-driven window, so
+    // when a challenge is detected we hand it to a genuinely non-automated Edge,
+    // let the user solve it there, then relaunch Playwright on the now-cleared
+    // profile (the cf_clearance cookie lives in the shared user data dir).
+    async ensureClearance(source, options) {
+        const probe = await this.context.newPage();
+        let challenged;
+        try {
+            const response = await probe.goto(source.base_url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+            challenged = await this.detectChallenge(probe, response);
+        } catch (error) {
+            this.addLog(`[Jobs.ps] Preflight navigation warning: ${error.message}`, 'warn');
+            challenged = true;
+        } finally {
+            await probe.close().catch(() => {});
         }
+        if (options.signal?.aborted) throw new Error('Jobs.ps collector aborted.');
+        if (!challenged) return;
 
-        this.addLog(`[Jobs.ps Playwright] [${contextName}] ❌ Manual solve timed out.`, 'error');
-        return false;
+        if (options.isAuto) throw new Error('Jobs.ps requires Cloudflare verification. Run a manual aggregation to solve it.');
+
+        this.onVerificationChange?.(true);
+        try {
+            options.signal?.throwIfAborted();
+            this.addLog('[Jobs.ps] Cloudflare verification required. Switching to a real Edge window...', 'warn');
+            await this.closeBrowser();
+            await launchPlainEdge(source.base_url, this.addLog);
+            await delay(1500);
+            this.context = await this.launchContext();
+
+            const check = await this.context.newPage();
+            try {
+                const response = await check.goto(source.base_url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+                if (await this.detectChallenge(check, response)) {
+                    throw new Error('Jobs.ps Cloudflare verification was not completed.');
+                }
+            } finally {
+                await check.close().catch(() => {});
+            }
+            this.addLog('[Jobs.ps] Cloudflare clearance confirmed.');
+        } finally {
+            this.onVerificationChange?.(false);
+        }
     }
 
     async closeBrowser() {
-        if (this.browser) {
-            await this.browser.close();
-            this.browser = null;
+        if (this.context) {
+            const context = this.context;
             this.context = null;
-            this.addLog('[Playwright] Browser closed');
-        }
-    }
-
-    async connectToRealBrowser(silent = false) {
-        if (!silent) {
-            this.addLog('[Playwright] 🔴 REAL BROWSER BRIDGE MODE', 'error');
-            this.addLog('[Playwright] ', 'error');
-            this.addLog('[Playwright] ⚠️  MANUAL SETUP REQUIRED - FOLLOW THESE STEPS EXACTLY:', 'error');
-            this.addLog('[Playwright] ', 'error');
-            this.addLog('[Playwright] Step 1: Force-close ALL Chrome processes first!', 'error');
-            this.addLog('[Playwright]         Run this in PowerShell:  Stop-Process -Name "chrome" -ErrorAction SilentlyContinue', 'error');
-            this.addLog('[Playwright] ', 'error');
-            this.addLog('[Playwright] Step 2: Open a new PowerShell as Administrator and run:', 'error');
-            this.addLog('[Playwright]         & "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --remote-debugging-port=9222 --user-data-dir="C:\\temp\\chrome-debug"', 'error');
-            this.addLog('[Playwright] ', 'error');
-            this.addLog('[Playwright] Step 3: In the new Chrome window, navigate to: https://www.jobs.ps/', 'error');
-            this.addLog('[Playwright] Step 4: Solve any CAPTCHA manually', 'error');
-            this.addLog('[Playwright] Step 5: PRESS ENTER in this terminal ONLY AFTER the homepage is fully loaded', 'error');
-            this.addLog('[Playwright] ', 'error');
-            this.addLog('[Playwright] Waiting for you to complete the steps above...', 'error');
-            
-            const readline = require('readline');
-            const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-            
-            await new Promise(resolve => {
-                rl.question('[Playwright] Press ENTER to attempt connection...', () => {
-                    rl.close();
-                    resolve();
-                });
+            this.browserClosing = context.close().catch(error => {
+                this.addLog(`[Jobs.ps] Edge cleanup failed: ${error.message}`, 'warn');
             });
         }
-        
-        if (silent) {
-            this.addLog('[Playwright] Checking for existing Real Browser Bridge (localhost:9222)...');
-        } else {
-            this.addLog('[Playwright] Attempting to connect to http://localhost:9222 ...');
-        }
-        
-        try {
-            // Connect to the real Chrome via CDP
-            this.browser = await chromium.connectOverCDP('http://localhost:9222', { timeout: silent ? 3000 : 10000 });
-            
-            const contexts = this.browser.contexts();
-            this.context = contexts[0] || await this.browser.newContext();
-            
-            const pages = this.context.pages();
-            let targetPage = pages.find(p => p.url().includes('jobs.ps'));
-            
-            if (targetPage) {
-                this.addLog('[Playwright] ✅ Found existing Jobs.ps tab!');
-                this.activePage = targetPage;
-            } else {
-                this.addLog('[Playwright] ⚠️ Jobs.ps tab not found. Opening a new one in your Chrome...');
-                this.activePage = await this.context.newPage();
-                await this.activePage.goto('https://www.jobs.ps/', { waitUntil: 'load' });
-            }
-            
-            this.addLog('[Playwright] ✅ Successfully connected! Using your real human session.');
-            return true;
-        } catch (error) {
-            if (!silent) {
-                this.addLog(`[Playwright] ❌ Connection failed: ${error.message}`, 'error');
-                this.addLog('[Playwright] Likely cause: Chrome was not started with --remote-debugging-port=9222 or was not fully closed first.', 'error');
-            }
-            return false;
-        }
+        await this.browserClosing;
     }
 
     async collect(source, options = {}) {
@@ -292,72 +169,22 @@ class PalestineCollector {
             pagesToScan = 1;
         }
 
-        // FIRST: Try a SILENT Real Browser Bridge (in case debug Chrome is already open)
-        this.addLog('[Playwright] Attempting Silent Browser Bridge check...');
-        let realBrowserConnected = await this.connectToRealBrowser(true);
-        
-        if (!realBrowserConnected) {
-            this.addLog('[Playwright] No existing Bridge found, trying Standard Stealth Automation...');
-            
-            let loopCount = 0;
-            const MAX_LOOPS = 2;
-
-            while (loopCount < MAX_LOOPS) {
-                try {
-                    await this.initBrowser(loopCount > 0);
-
-                    const mainPage = await this.context.newPage();
-                    this.addLog(`[Jobs.ps Playwright] Warming up session via homepage...`);
-                    
-                    try {
-                        await mainPage.goto('https://www.jobs.ps/', { waitUntil: 'load', timeout: 60000 });
-                    } catch (gotoError) {}
-                    
-                    const warmedUp = await this.handleChallenge(mainPage, 'Warm-up');
-                    
-                    // IF AUTOMATION FAILS (Warm-up blocked), ESCALATE to Manual Bridge
-                    if (!warmedUp) {
-                        this.addLog(`[Jobs.ps Playwright] Automation blocked. Escalating to Real Browser Bridge...`, 'error');
-                        await mainPage.close();
-                        await this.closeBrowser();
-                        
-                        realBrowserConnected = await this.connectToRealBrowser(false);
-                        if (realBrowserConnected) break; // Success via Bridge
-
-                        loopCount++;
-                        if (loopCount < MAX_LOOPS) continue;
-                        return [];
-                    }
-
-                    await mainPage.close();
-                    break;
-                } catch (error) {
-                    this.addLog(`[Jobs.ps Playwright] Initial setup failure: ${error.message}`, 'error');
-                    await this.closeBrowser();
-                    loopCount++;
-                    if (loopCount >= MAX_LOOPS) return [];
-                }
-            }
-        }
-
-        if (realBrowserConnected) {
-            this.addLog('[Playwright] Real Browser Bridge active - using your verified Chrome');
-            try {
-                if (this.activePage) {
-                    await this.activePage.bringToFront();
-                    await this.handleChallenge(this.activePage, 'Bridge Check');
-                }
-            } catch (e) {}
-        }
-
+        const closeOnAbort = () => { void this.closeBrowser(); };
+        options.signal?.addEventListener('abort', closeOnAbort, { once: true });
         try {
+            options.signal?.throwIfAborted();
+            this.context = await this.launchContext();
+            options.signal?.throwIfAborted();
+            await this.ensureClearance(source, options);
+            options.signal?.throwIfAborted();
             for (let page = 1; page <= pagesToScan; page++) {
-                if (this.shouldStop) break;
+                if (this.shouldStop || options.signal?.aborted) break;
 
                 const url = page === 1 ? source.base_url : `${source.base_url}${source.base_url.includes('?') ? '&' : '?'}page=${page}`;
                 this.addLog(`[Jobs.ps Playwright] Fetching page ${page}: ${url}`);
                 
                 const pageJobs = await this.fetchWithBrowser(source, url, options);
+                if (options.signal?.aborted) break;
                 if (pageJobs.length === 0) {
                     this.addLog(`[Jobs.ps Playwright] No jobs found on page ${page}. Ending scan.`);
                     break; 
@@ -382,18 +209,19 @@ class PalestineCollector {
                 
                 // Human-like delay between pages
                 if (page < pagesToScan) {
-                    const delay = Math.floor(Math.random() * (5000 - 2000 + 1) + 2000);
-                    this.addLog(`[Jobs.ps Playwright] Waiting ${delay}ms before next page...`);
-                    await new Promise(resolve => setTimeout(resolve, delay));
+                    const pageDelay = Math.floor(Math.random() * (5000 - 2000 + 1) + 2000);
+                    this.addLog(`[Jobs.ps Playwright] Waiting ${pageDelay}ms before next page...`);
+                    await delay(pageDelay, undefined, { signal: options.signal });
                 }
             }
             
             this.addLog(`[Jobs.ps Playwright] Completed scan. Total found: ${rawJobs.length}`);
             return rawJobs;
         } catch (error) {
-            this.addLog(`[Jobs.ps Playwright] Critical failure scanning ${source.name}: ${error.message}`, 'error');
-            return [];
+            if (!options.signal?.aborted) throw error;
+            return rawJobs;
         } finally {
+            options.signal?.removeEventListener('abort', closeOnAbort);
             await this.closeBrowser();
         }
     }
@@ -401,39 +229,12 @@ class PalestineCollector {
     async fetchWithBrowser(source, url, options = {}) {
         const { selectors } = source.config;
         const pageJobs = [];
-        
-        try {
-            const page = await this.context.newPage();
-            
-            // Navigate with retry logic
-            let retries = 3;
-            let success = false;
-            
-            while (retries > 0 && !success) {
-                try {
-                    this.addLog(`[Jobs.ps Playwright] Navigating to ${url} (attempt ${4 - retries}/3)`);
-                    await page.goto(url, { 
-                        waitUntil: 'domcontentloaded', 
-                        timeout: 90000 
-                    });
+        const page = await this.context.newPage();
 
-                    // Enhanced Bot/Security wall bypass
-                    const handled = await this.handleChallenge(page, 'Fetch');
-                    if (!handled) {
-                        this.addLog(`[Jobs.ps Playwright] Security wall could not be bypassed for ${url}.`, 'error');
-                        await page.close();
-                        return [];
-                    }
-                    
-                    success = true;
-                } catch (navError) {
-                    retries--;
-                    if (retries === 0) throw navError;
-                    this.addLog(`[Jobs.ps Playwright] Navigation failed or blocked (${navError.message}), retrying in 10s...`);
-                    await page.waitForTimeout(10000);
-                }
-            }
-            
+        try {
+            const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+            await this.handleChallenge(page, response, options);
+
             // Wait for the job listings to appear with smart detection
             this.addLog(`[Jobs.ps Playwright] Waiting for job listings...`);
             try {
@@ -456,7 +257,6 @@ class PalestineCollector {
                 
                 if (!hasJobs) {
                     this.addLog(`[Jobs.ps Playwright] No jobs found on this page (likely end of pagination)`);
-                    await page.close();
                     return [];
                 }
                 throw waitError; // Rethrow if it's a real timeout error
@@ -522,7 +322,7 @@ class PalestineCollector {
             }
 
             for (let i = 0; i < extractedJobs.length; i += BATCH_SIZE) {
-                if (this.shouldStop) break;
+                if (this.shouldStop || options.signal?.aborted) break;
                 
                 const batch = extractedJobs.slice(i, i + BATCH_SIZE);
                 const batchResults = await Promise.all(batch.map(async (job) => {
@@ -565,19 +365,13 @@ class PalestineCollector {
                     }
 
                     // 2. Deep Scan if not duplicate
+                    let jobPage;
                     try {
-                        const jobPage = await this.context.newPage();
-                        
-                        await jobPage.goto(job.link, { waitUntil: 'domcontentloaded', timeout: 90000 });
+                        options.signal?.throwIfAborted();
+                        jobPage = await this.context.newPage();
+                        const response = await jobPage.goto(job.link, { waitUntil: 'domcontentloaded', timeout: 30000 });
+                        await this.handleChallenge(jobPage, response, { ...options, isAuto: true });
 
-                        // Check for Bot/Security wall on deep scan
-                        const deepHandled = await this.handleChallenge(jobPage, `Deep Scan: ${job.title}`);
-                        if (!deepHandled) {
-                            this.addLog(`[Jobs.ps Playwright] Skipping job ${job.title} due to security challenge.`, 'warn');
-                            await jobPage.close();
-                            return null;
-                        }
-                        
                         const fullData = await jobPage.evaluate(() => {
                             // Target specific high-value containers first
                             const highValueSelectors = [
@@ -694,7 +488,6 @@ class PalestineCollector {
                         // If still empty after deep scan, skip this job (Guard against bad data)
                         if (!finalCompany || finalCompany.length < 2) {
                             this.addLog(`[Jobs.ps Playwright] Skipping job "${job.title}" - Invalid company name detected.`, 'warn');
-                            await jobPage.close();
                             return null;
                         }
 
@@ -765,10 +558,11 @@ class PalestineCollector {
                             }
                         };
                         
-                        await jobPage.close();
                         return result;
                     } catch (deepErr) {
                         return { status: 'failed', title: job.title, error: deepErr.message };
+                    } finally {
+                        await jobPage?.close().catch(() => {});
                     }
                 }));
 
@@ -819,14 +613,13 @@ class PalestineCollector {
                 await page.waitForTimeout(batchDelay);
             }
             
-            await page.close();
             return pageJobs;
-            
-        } catch (error) {
-            this.addLog(`[Jobs.ps Playwright] Browser extraction failed: ${error.message}`, 'error');
-            return [];
+        } finally {
+            await page.close().catch(() => {});
         }
     }
 }
 
 module.exports = PalestineCollector;
+module.exports.launchPlainEdge = launchPlainEdge;
+module.exports.findEdgeExecutable = findEdgeExecutable;

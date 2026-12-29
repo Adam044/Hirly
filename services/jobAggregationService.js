@@ -20,6 +20,8 @@ const { DeepSeekAI } = require('../utils/ai/deepSeekAI');
 const PalestineCollector = require('./palestineCollector');
 const RemoteCollector = require('./remoteCollector');
 const { logLiveEvent } = require('../realtime/manager');
+const { pickExternalJobUrl } = require('../utils/externalJobUrl');
+const { isJoobleUrl, resolveJoobleJobUrl } = require('../utils/externalJobLinkResolver');
 
 // HTTPS agent that bypasses SSL verification for Jooble API
 const httpsAgent = new https.Agent({
@@ -73,10 +75,17 @@ class JobAggregationService {
         this.ai = new DeepSeekAI();
         this.collector = new PalestineCollector(this.addLog.bind(this), this.pool);
         this.remoteCollector = new RemoteCollector(this.addLog.bind(this), this.pool);
+        this.joobleLinkCache = new Map();
+        this.timezone = process.env.AGGREGATOR_TIMEZONE || 'Europe/Paris';
+        this.autoOptions = {
+            sources: ['remote', 'intelligence'], countries: ['Palestine'],
+            keywords: ['software', 'marketing', 'design', 'engineering'],
+            lookbackDays: 7, maxPages: 1, remoteMarketFilter: 'all'
+        };
         
         // Immediate processing for Intelligence Hub (page-by-page)
         this.collector.onJobsFound = async (jobs, sourceId) => {
-            if (jobs && jobs.length > 0) {
+            if (!this.shouldStop && jobs && jobs.length > 0) {
                 this.status.jobsFound += jobs.length;
                 await this.stageRawJobs(sourceId, jobs);
                 await this.processRawJobs(sourceId);
@@ -85,7 +94,7 @@ class JobAggregationService {
 
         // Processing for Remote Jobs
         this.remoteCollector.onJobsFound = async (jobs, sourceId) => {
-            if (jobs && jobs.length > 0) {
+            if (!this.shouldStop && jobs && jobs.length > 0) {
                 this.status.jobsFound += jobs.length;
                 await this.stageRawJobs(sourceId, jobs);
                 await this.processRawJobs(sourceId);
@@ -109,11 +118,135 @@ class JobAggregationService {
 
         // Auto-scheduler enabled via server.js
         this.status.schedule = null;
+        this.collector.onVerificationChange = waiting => {
+            this.status.awaitingVerification = waiting;
+        };
+    }
+
+    async startAggregation(options = {}) {
+        if (this.isWorking) return { accepted: false, reason: 'already_running' };
+
+        this.shouldStop = false;
+        this.runController = new AbortController();
+        if (this.remoteCollector) this.remoteCollector.signal = this.runController.signal;
+        this.status.stopRequested = false;
+        this.status.startTime = Date.now();
+        this.isWorking = true;
+        this.status.isWorking = true;
+        this.status.trigger = options.trigger || 'manual';
+        this.status.lastResult = null;
+        const runId = await this.createRunRecord(options).catch(() => null);
+
+        const execution = this.shouldStop
+            ? Promise.resolve({ status: 'stopped' })
+            : this.runAggregation({ ...options, _lockAcquired: true });
+        this.currentRunPromise = execution
+            .then(result => this.finishRunRecord(runId, result).catch(() => {}))
+            .catch(error => {
+                this.addLog(`Aggregation failed: ${error.message}`, 'error');
+                return this.finishRunRecord(runId, { status: 'failed', error: error.message }).catch(() => {});
+            })
+            .finally(() => {
+                this.isWorking = false;
+                this.status.isWorking = false;
+                this.status.stopRequested = false;
+                this.status.awaitingVerification = false;
+                this.status.finishedTime = Date.now();
+                if (this.remoteCollector) this.remoteCollector.signal = undefined;
+                this.runController = null;
+                this.currentRunPromise = null;
+            });
+
+        return { accepted: true, runId };
+    }
+
+    async createRunRecord(options) {
+        const result = await this.pool.query(
+            `INSERT INTO aggregation_runs (trigger_type, status, options, started_at)
+             VALUES ($1, 'running', $2, NOW()) RETURNING id`,
+            [options.trigger || 'manual', JSON.stringify({
+                sources: options.sources || [], countries: options.countries || [],
+                intelligenceSources: options.intelligenceSources || [],
+                lookbackDays: options.lookbackDays || 0, maxPages: options.maxPages || 1
+            })]
+        );
+        this.status.runId = result.rows[0].id;
+        return result.rows[0].id;
+    }
+
+    async finishRunRecord(runId, result = {}) {
+        const finalStatus = ['completed', 'stopped', 'failed', 'error'].includes(result.status) ? result.status : 'completed';
+        this.status.lastResult = finalStatus;
+        if (!runId) return;
+        await this.pool.query(
+            `UPDATE aggregation_runs SET status = $1, finished_at = NOW(), jobs_found = $2,
+             jobs_saved = $3, error_message = $4 WHERE id = $5`,
+            [finalStatus, result.jobsFound || 0, result.jobsSaved || 0, result.error || null, runId]
+        );
+    }
+
+    async getRunHistory(limit = 12) {
+        const safeLimit = Math.min(Math.max(Number(limit) || 12, 1), 50);
+        const result = await this.pool.query(
+            `SELECT id, trigger_type, status, options, jobs_found, jobs_saved, error_message,
+             started_at, finished_at FROM aggregation_runs ORDER BY started_at DESC LIMIT $1`,
+            [safeLimit]
+        );
+        return result.rows;
+    }
+
+    async testConnections() {
+        const results = {};
+        const adzunaId = process.env.ADZUNA_APP_ID?.trim();
+        const adzunaKey = process.env.ADZUNA_APP_KEY?.trim();
+        const joobleKey = process.env.JOOBLE_API_KEY?.trim();
+
+        if (!adzunaId || !adzunaKey) {
+            results.adzuna = { success: false, message: 'Credentials are not configured.' };
+        } else {
+            try {
+                const response = await axios.get('https://api.adzuna.com/v1/api/jobs/gb/search/1', {
+                    params: { app_id: adzunaId, app_key: adzunaKey, results_per_page: 1, what: 'software' },
+                    timeout: 10000
+                });
+                results.adzuna = { success: true, message: `Connected (${response.data?.count || 0} jobs available).` };
+            } catch (error) {
+                results.adzuna = { success: false, message: error.response?.status ? `HTTP ${error.response.status}` : error.message };
+            }
+        }
+
+        if (!joobleKey) {
+            results.jooble = { success: false, message: 'Credentials are not configured.' };
+        } else {
+            try {
+                const response = await axios.post(`https://jooble.org/api/${joobleKey}`, {
+                    keywords: 'software', location: 'United Arab Emirates', page: 1, resultonpage: 1
+                }, { timeout: 10000, headers: { 'Content-Type': 'application/json' } });
+                results.jooble = { success: true, message: `Connected (${response.data?.totalCount || 0} jobs available).` };
+            } catch (error) {
+                results.jooble = { success: false, message: error.response?.status ? `HTTP ${error.response.status}` : error.message };
+            }
+        }
+
+        try {
+            const sourceCount = await this.pool.query('SELECT COUNT(*) FROM job_sources WHERE active = true');
+            results.intelligence = { success: true, message: `${sourceCount.rows[0].count} active source(s).` };
+        } catch (error) {
+            results.intelligence = { success: false, message: error.message };
+        }
+
+        try {
+            await axios.get('https://remotive.com/api/remote-jobs?limit=1', { timeout: 10000 });
+            results.remote = { success: true, message: 'Remote feeds are reachable.' };
+        } catch (error) {
+            results.remote = { success: false, message: error.message };
+        }
+        return results;
     }
 
     async initSchedule() {
         try {
-            const res = await this.pool.query("SELECT key, value FROM system_settings WHERE key IN ('job_aggregator_schedule', 'job_aggregator_automation_enabled')");
+            const res = await this.pool.query("SELECT key, value FROM system_settings WHERE key IN ('job_aggregator_schedule', 'job_aggregator_automation_enabled', 'job_aggregator_auto_options')");
             
             let schedule = '0 3 * * *';
             let enabled = false;
@@ -123,6 +256,8 @@ class JobAggregationService {
                     schedule = row.value.cron;
                 } else if (row.key === 'job_aggregator_automation_enabled') {
                     enabled = row.value.enabled;
+                } else if (row.key === 'job_aggregator_auto_options' && row.value) {
+                    this.autoOptions = { ...this.autoOptions, ...row.value };
                 }
             });
 
@@ -156,9 +291,10 @@ class JobAggregationService {
             }
             this.addLog(`Starting scheduled aggregation (${cronExpression})...`);
             // Daily automation uses 'isAuto' mode: optimized for speed and new jobs
-            await this.runAggregation({ isAuto: true });
+            const start = await this.startAggregation({ ...this.autoOptions, isAuto: true, trigger: 'automatic' });
+            if (start.accepted && this.currentRunPromise) await this.currentRunPromise;
             await this.pruneOldJobs();
-        });
+        }, { timezone: this.timezone });
 
         this.status.schedule = cronExpression;
 
@@ -189,19 +325,25 @@ class JobAggregationService {
         return enabled;
     }
 
+    async setAutoOptions(options) {
+        this.autoOptions = { ...this.autoOptions, ...options };
+        await this.pool.query(
+            "INSERT INTO system_settings (key, value) VALUES ('job_aggregator_auto_options', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()",
+            [this.autoOptions]
+        );
+        this.status.autoOptions = this.autoOptions;
+        return this.autoOptions;
+    }
+
     stopAggregation() {
-        if (this.isWorking) {
-            this.shouldStop = true;
-            if (this.collector) {
-                this.collector.shouldStop = true;
-            }
-            if (this.remoteCollector) {
-                this.remoteCollector.shouldStop = true;
-            }
-            this.addLog('Stop request received. Finishing current task...', 'warn');
-            return true;
-        }
-        return false;
+        if (!this.isWorking) return false;
+        if (this.status.stopRequested) return true;
+        this.shouldStop = true;
+        this.status.stopRequested = true;
+        this.runController?.abort();
+        if (this.remoteCollector) this.remoteCollector.shouldStop = true;
+        this.addLog('Stopping aggregation...', 'warn');
+        return true;
     }
 
     addLog(message, type = 'info') {
@@ -231,7 +373,9 @@ class JobAggregationService {
     getStatus() {
         return {
             ...this.status,
-            uptime: this.status.startTime ? Math.floor((Date.now() - this.status.startTime) / 1000) : 0
+            timezone: this.timezone,
+            autoOptions: this.autoOptions,
+            uptime: this.status.startTime ? Math.floor(((this.status.isWorking ? Date.now() : this.status.finishedTime || Date.now()) - this.status.startTime) / 1000) : 0
         };
     }
 
@@ -262,13 +406,15 @@ class JobAggregationService {
      * Main aggregation method
      */
     async runAggregation(options = {}) {
-        if (this.isWorking) {
+        if (this.isWorking && !options._lockAcquired) {
             this.addLog('Aggregation already in progress. Skipping.', 'warn');
             return { status: 'skipped', reason: 'already_running' };
         }
 
         // Ensure Virtual Sources Exist (Remote Hub, etc.)
         await this.ensureVirtualSources();
+        await this.recoverInterruptedRawJobs();
+        if (this.shouldStop) return { status: 'stopped' };
 
         // Reset counters at the very beginning
         this.status.jobsFound = 0;
@@ -276,6 +422,7 @@ class JobAggregationService {
         this.status.completedTasks = 0;
         this.status.totalTasks = 0;
         this.status.progress = 0;
+        this.joobleLinkCache.clear();
 
         // Smart Lookback Logic
         let lookbackDate = null;
@@ -377,7 +524,9 @@ class JobAggregationService {
             // 1. Intelligence Hub Sources
             if (hasIntelligence || options.deepScan) {
                 try {
-                    let query = "SELECT *, COALESCE(is_sorted, true) as is_sorted, COALESCE(scan_depth_limit, 5) as scan_depth_limit FROM job_sources WHERE active = true";
+                    let query = `SELECT *, COALESCE(is_sorted, true) as is_sorted, COALESCE(scan_depth_limit, 5) as scan_depth_limit
+                                 FROM job_sources WHERE active = true
+                                 AND (type = 'rss' OR (type = 'scraper' AND base_url ILIKE '%jobs.ps%'))`;
                     const queryParams = [];
                     
                     // If not a deep scan and countries are selected, filter by country
@@ -470,7 +619,6 @@ class JobAggregationService {
 
         // Initialize status
         this.status.isWorking = true;
-        this.status.shouldStop = false;
         this.status.currentSource = null;
         this.status.currentCountry = null;
         this.status.progress = 0;
@@ -480,18 +628,19 @@ class JobAggregationService {
         this.status.jobsSaved = 0;
         this.status.startTime = Date.now();
         
-        this.isWorking = true;
-        this.shouldStop = false;
 
         this.addLog(`Starting: ${tasks.length} tasks (${keywords.length} keywords × ${Math.round(tasks.length/keywords.length)} countries)`);
         logLiveEvent('aggregator', `🚀 Job Aggregator started: <b>${tasks.length} tasks</b> across <b>${selectedCountries.length} countries</b>.`);
 
         // Execute tasks
+        let fatalError = null;
+        let taskFailures = 0;
+        let lastTaskError;
         try {
             for (const task of tasks) {
                 if (this.shouldStop) break;
 
-                this.status.currentSource = task.source;
+                this.status.currentSource = task.data?.name || task.source;
                 this.status.currentCountry = task.country;
 
                 try {
@@ -500,19 +649,25 @@ class JobAggregationService {
                     } else if (task.source === 'jooble') {
                         await this.fetchFromJooble(task.country, task.keyword, JOOBLE_API_KEY, { lookbackDate });
                     } else if (task.source === 'intelligence') {
-                        // Data is staged/processed page-by-page via onJobsFound callback
-                        await this.collector.collect(task.data, task.options);
+                        await this.collectCustomSource(task.data, task.options);
                     } else if (task.source === 'remote') {
                         // Remote jobs are staged/processed via onJobsFound callback
                         await this.remoteCollector.collect(task.data, {
                             ...task.options,
-                            remoteMarketFilter: options.remoteMarketFilter
+                            remoteMarketFilter: options.remoteMarketFilter,
+                            keywords: options.keywords
                         });
+                    } else if (task.source === 'custom') {
+                        await this.collectCustomSource(task.data, { ...options, lookbackDate });
                     }
                 } catch (error) {
+                    if (this.shouldStop) break;
+                    taskFailures++;
+                    lastTaskError = error;
                     this.addLog(`${task.source} error [${task.country}/${task.keyword}]: ${error.message}`, 'error');
                 }
 
+                if (this.shouldStop) break;
                 this.status.completedTasks++;
                 this.status.progress = Math.round((this.status.completedTasks / this.status.totalTasks) * 100);
                 await this.delay(1000); // Rate limiting
@@ -521,23 +676,52 @@ class JobAggregationService {
             if (this.shouldStop) {
                 this.addLog('Stopped by user', 'warn');
                 logLiveEvent('aggregator', '⚠️ Aggregator stopped by administrator.');
+            } else if (taskFailures === tasks.length) {
+                fatalError = lastTaskError;
             } else {
                 this.addLog(`Complete! Found: ${this.status.jobsFound}, Saved: ${this.status.jobsSaved}`);
                 logLiveEvent('aggregator', `✅ Aggregation Complete: Found <b>${this.status.jobsFound}</b>, Saved <b>${this.status.jobsSaved}</b> new listings.`);
             }
         } catch (error) {
             this.addLog(`Critical error: ${error.message}`, 'error');
-        } finally {
-            this.isWorking = false;
-            this.shouldStop = false;
-            this.status.isWorking = false;
+            fatalError = error;
         }
 
+        const wasStopped = this.shouldStop;
         return {
-            status: this.shouldStop ? 'stopped' : 'completed',
+            status: fatalError ? 'failed' : (wasStopped ? 'stopped' : 'completed'),
             jobsFound: this.status.jobsFound,
-            jobsSaved: this.status.jobsSaved
+            jobsSaved: this.status.jobsSaved,
+            error: fatalError?.message
         };
+    }
+
+    async collectCustomSource(source, options = {}) {
+        if (!source || source.active === false) throw new Error('Source is inactive or unavailable.');
+        const hostname = (() => { try { return new URL(source.base_url).hostname; } catch (_) { return ''; } })();
+        if (source.type === 'rss') {
+            const prefix = `src${String(source.id).replace(/-/g, '').slice(0, 8)}`;
+            const jobs = await this.remoteCollector.fetchGenericRSS(source.base_url, source.name, prefix);
+            if (!this.shouldStop && jobs.length) {
+                this.status.jobsFound += jobs.length;
+                await this.stageRawJobs(source.id, jobs);
+                await this.processRawJobs(source.id);
+            }
+            return;
+        }
+        if (source.type === 'scraper' && /(^|\.)jobs\.ps$/i.test(hostname)) {
+            await this.collector.collect(source, { ...options, signal: this.runController?.signal });
+            return;
+        }
+        throw new Error(`No ${source.type} adapter is configured for ${source.name}.`);
+    }
+
+    async recoverInterruptedRawJobs() {
+        const result = await this.pool.query(
+            `UPDATE raw_jobs SET status = 'pending', updated_at = NOW()
+             WHERE status = 'processing' AND updated_at < NOW() - INTERVAL '30 minutes'`
+        );
+        if (result.rowCount) this.addLog(`Recovered ${result.rowCount} interrupted staged jobs.`, 'warn');
     }
 
     /**
@@ -548,6 +732,18 @@ class JobAggregationService {
         try {
             await client.query('BEGIN');
             for (const job of rawJobs) {
+                const externalUrl = pickExternalJobUrl([
+                    job.external_url,
+                    job.application_url,
+                    job.apply_url,
+                    job.url,
+                    job.link
+                ]);
+                if (!externalUrl) {
+                    this.addLog(`[Link Guard] Skipped "${job.title || 'Untitled job'}": no safe application link.`, 'warn');
+                    continue;
+                }
+                job.external_url = externalUrl;
                 // Debug log to see what's being staged
                 if (job.job_text) {
                     this.addLog(`[Staging] Job text found for ${job.title} (${job.job_text.substring(0, 50)}...)`, 'debug');
@@ -558,7 +754,10 @@ class JobAggregationService {
                 await client.query(
                     `INSERT INTO raw_jobs (source_id, external_id, external_url, job_text, raw_payload, status)
                      VALUES ($1, $2, $3, $4, $5, 'pending')
-                     ON CONFLICT ON CONSTRAINT raw_jobs_source_id_external_id_unique DO NOTHING`,
+                     ON CONFLICT ON CONSTRAINT raw_jobs_source_id_external_id_unique DO UPDATE
+                     SET external_url = EXCLUDED.external_url, job_text = EXCLUDED.job_text,
+                         raw_payload = EXCLUDED.raw_payload, status = 'pending', updated_at = NOW()
+                     WHERE raw_jobs.status IN ('failed', 'spam')`,
                     [sourceId, job.external_id, job.external_url, job.job_text || null, JSON.stringify(job)]
                 );
             }
@@ -644,6 +843,10 @@ class JobAggregationService {
                     // Save to jobs table using the existing saveJobs logic
                     const saved = await this.saveJobs([jobToSave]);
                     
+                    if (saved === 0 && this.shouldStop) {
+                        await this.pool.query("UPDATE raw_jobs SET status = 'pending', updated_at = NOW() WHERE id = $1", [rawJob.id]);
+                        return false;
+                    }
                     if (saved > 0) {
                         await this.pool.query("UPDATE raw_jobs SET status = 'processed', updated_at = NOW() WHERE id = $1", [rawJob.id]);
                         this.addLog(`[AI] Successfully processed: ${jobToSave.title}`, 'success');
@@ -689,6 +892,7 @@ class JobAggregationService {
                 headers: {
                     'Accept': 'application/json'
                 },
+                signal: this.runController?.signal,
                 timeout: 15000
             });
 
@@ -757,6 +961,7 @@ class JobAggregationService {
                         const response = await axios.post(url, requestBody, {
                             headers: { 'Content-Type': 'application/json' },
                             httpsAgent: httpsAgent,
+                            signal: this.runController?.signal,
                             timeout: 20000
                         });
                         
@@ -790,6 +995,7 @@ class JobAggregationService {
                     'Accept': 'application/json'
                 },
                 httpsAgent: httpsAgent,
+                signal: this.runController?.signal,
                 timeout: 30000,
                 maxRedirects: 5
             });
@@ -800,7 +1006,9 @@ class JobAggregationService {
                 requestBody.location = 'Dubai';
                 response = await axios.post(url, requestBody, {
                     headers: { 'Content-Type': 'application/json' },
-                    httpsAgent: httpsAgent
+                    httpsAgent: httpsAgent,
+                    signal: this.runController?.signal,
+                    timeout: 30000
                 });
             }
 
@@ -872,6 +1080,29 @@ class JobAggregationService {
             this.addLog(`Jooble [${country}/${keyword}]: No relevant or fresh jobs found`, 'debug');
             return;
         }
+
+        let directlyResolved = 0;
+        for (let i = 0; i < mappedJobs.length; i += 5) {
+            if (this.shouldStop) return;
+            const batch = mappedJobs.slice(i, i + 5);
+            await Promise.all(batch.map(async job => {
+                const sourceUrl = job.external_url;
+                let resolution = this.joobleLinkCache.get(sourceUrl);
+                if (!resolution) {
+                    resolution = resolveJoobleJobUrl(sourceUrl);
+                    this.joobleLinkCache.set(sourceUrl, resolution);
+                }
+                const resolvedUrl = await resolution;
+                job.raw_payload = {
+                    ...(job.raw_payload || {}),
+                    original_external_url: sourceUrl,
+                    link_resolved_at: new Date().toISOString()
+                };
+                job.external_url = resolvedUrl || sourceUrl;
+                if (resolvedUrl && resolvedUrl !== sourceUrl) directlyResolved += 1;
+            }));
+        }
+        this.addLog(`Jooble [${country}/${keyword}]: resolved ${directlyResolved}/${mappedJobs.length} direct application links; Jooble retained as fallback.`, 'debug');
 
         this.status.jobsFound += mappedJobs.length;
         await this.saveJobs(mappedJobs);
@@ -1017,6 +1248,24 @@ class JobAggregationService {
     async saveJobs(jobs) {
         if (!jobs || jobs.length === 0) return 0;
 
+        jobs = jobs.reduce((validJobs, job) => {
+            const externalUrl = pickExternalJobUrl([
+                job.external_url,
+                job.application_url,
+                job.apply_url,
+                job.url,
+                job.link
+            ]);
+            if (!externalUrl) {
+                this.addLog(`[Link Guard] Skipped "${job.title || 'Untitled job'}": no safe application link.`, 'warn');
+                return validJobs;
+            }
+            validJobs.push({ ...job, external_url: externalUrl });
+            return validJobs;
+        }, []);
+
+        if (jobs.length === 0) return 0;
+
         let savedCount = 0;
         let duplicateCount = 0;
         const CONCURRENCY_LIMIT = 5; // Process 5 jobs at a time to avoid rate limits
@@ -1031,7 +1280,21 @@ class JobAggregationService {
                     const client = await this.pool.connect();
                     try {
                         // 1. ADVANCED Deduplication check
-                        // Check 1: Semantic match (Normalized Title + Company + City)
+                        // Exact source identity is authoritative and must be checked first.
+                        const idMatch = await client.query(
+                            "SELECT id, external_apply_url FROM jobs WHERE external_id = $1",
+                            [job.external_id]
+                        );
+                        if (idMatch.rows.length > 0) {
+                            const existing = idMatch.rows[0];
+                            if (job.external_source === 'Jooble' && !isJoobleUrl(job.external_url) && (!existing.external_apply_url || isJoobleUrl(existing.external_apply_url))) {
+                                await client.query('UPDATE jobs SET external_apply_url = $1 WHERE id = $2', [job.external_url, existing.id]);
+                                return { status: 'link_updated', title: job.title };
+                            }
+                            return { status: 'duplicate', title: job.title, reason: 'id_match' };
+                        }
+
+                        // Then look for an exact recent title/company/location match.
                         const normTitle = this.normalizeString(job.title);
                         const normCompany = this.normalizeString(job.company_name);
                         const normCity = this.normalizeString(job.city);
@@ -1041,7 +1304,7 @@ class JobAggregationService {
                         if (isRemote) {
                             // For remote jobs, we ignore city for deduplication as it's often varied (Remote, Global, Anywhere)
                             semanticMatch = await client.query(
-                                `SELECT id FROM jobs 
+                                `SELECT id, external_apply_url FROM jobs
                                  WHERE (LOWER(title) = LOWER($1) OR LOWER(title) = $2)
                                  AND (LOWER(external_company_name) = LOWER($3) OR LOWER(external_company_name) = $4)
                                  AND job_site_type = 'Remote'
@@ -1050,7 +1313,7 @@ class JobAggregationService {
                             );
                         } else {
                             semanticMatch = await client.query(
-                                `SELECT id FROM jobs 
+                                `SELECT id, external_apply_url FROM jobs
                                  WHERE (LOWER(title) = LOWER($1) OR LOWER(title) = $2)
                                  AND (LOWER(external_company_name) = LOWER($3) OR LOWER(external_company_name) = $4)
                                  AND (LOWER(city) = LOWER($5) OR LOWER(city) = $6)
@@ -1060,20 +1323,15 @@ class JobAggregationService {
                         }
 
                         if (semanticMatch.rows.length > 0) {
+                            const existing = semanticMatch.rows[0];
+                            if (job.external_source === 'Jooble' && !isJoobleUrl(job.external_url) && (!existing.external_apply_url || isJoobleUrl(existing.external_apply_url))) {
+                                await client.query('UPDATE jobs SET external_apply_url = $1 WHERE id = $2', [job.external_url, existing.id]);
+                                return { status: 'link_updated', title: job.title };
+                            }
                             return { status: 'duplicate', title: job.title, reason: 'semantic_match' };
                         }
 
-                        // Check 2: Direct External ID match
-                        const idMatch = await client.query(
-                            "SELECT id FROM jobs WHERE external_id = $1",
-                            [job.external_id]
-                        );
-
-                        if (idMatch.rows.length > 0) {
-                            return { status: 'duplicate', title: job.title, reason: 'id_match' };
-                        }
-
-                        // Check 3: Content Similarity (Title + First 200 chars of description)
+                        // Finally check content similarity.
                         // This catches jobs with slightly different titles but identical content
                         if (job.description && job.description.length > 100) {
                             const descSnippet = job.description.substring(0, 200).toLowerCase().trim();
@@ -1091,6 +1349,8 @@ class JobAggregationService {
                             }
                         }
 
+                        if (this.shouldStop) return { status: 'stopped' };
+
                         // 2. AI Normalization & Data Cleaning (Parallel)
                         let cleanJob = { ...job };
                         try {
@@ -1105,7 +1365,7 @@ class JobAggregationService {
                                 country: job.location,
                                 original_date: job.created_at,
                                 external_company_email: job.email // Pass email found by scraper to AI for verification
-                            }, hirlyHierarchy);
+                            }, hirlyHierarchy, this.runController?.signal);
 
                             cleanJob.title = aiData.title || job.title || 'Untitled Job';
                             cleanJob.description = aiData.description || job.description || job.job_text || 'No description provided. Please refer to the job source for details.';
@@ -1173,6 +1433,7 @@ class JobAggregationService {
                             const targetCompanyName = cleanJob.company_name || job.company_name;
                             const targetWebsite = cleanJob.company_website;
                             const pageLogo = job.raw_payload?.page_logo;
+                            if (this.shouldStop) return { status: 'stopped' };
                             companyLogo = await logoFetcher.getLogoUrl(targetCompanyName, job.external_url, targetWebsite, pageLogo);
                         } catch (logoError) {
                             this.addLog(`Failed to fetch logo for ${job.company_name}: ${logoError.message}`, 'debug');
@@ -1192,6 +1453,8 @@ class JobAggregationService {
                         } catch (matchError) {
                             this.addLog(`Employer matching failed: ${matchError.message}`, 'debug');
                         }
+
+                        if (this.shouldStop) return { status: 'stopped' };
 
                         // 4. Insert into database
                         await client.query(
@@ -1231,6 +1494,9 @@ class JobAggregationService {
                     if (res.status === 'duplicate') {
                         duplicateCount++;
                         this.addLog(`Duplicate skipped: "${res.title}" (Reason: ${res.reason})`, 'debug');
+                    }
+                    if (res.status === 'link_updated') {
+                        this.addLog(`Direct application link refreshed: "${res.title}"`, 'success');
                     }
                     if (res.status === 'skipped_expired') {
                         this.addLog(`Expired job skipped: "${res.title}" (Deadline: ${res.deadline})`, 'warn');

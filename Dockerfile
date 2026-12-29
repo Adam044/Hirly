@@ -1,5 +1,5 @@
-# Use the official Node.js 20-slim image as a base
-FROM node:20-slim
+# Use the official Node.js 24-bookworm-slim image as a base
+FROM node:24-bookworm-slim
 
 # Install system dependencies required for Playwright/Chromium
 # We combine these to reduce image layers and clean up after install
@@ -34,10 +34,11 @@ COPY package*.json ./
 
 # Install application dependencies
 # --omit=dev keeps the image light by excluding dev dependencies
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 # Install Playwright browsers (specifically chromium for the aggregator)
-RUN npx playwright install chromium
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx playwright install --with-deps chromium
 
 # Copy the rest of the application code
 COPY . .

@@ -139,7 +139,7 @@ const pool = new Pool({
     ssl: {
         rejectUnauthorized: false
     },
-    max: 30, // Increased for stability
+    max: Math.max(1, Number.parseInt(process.env.PG_POOL_MAX,10) || 30),
     idleTimeoutMillis: 10000, // Faster reclamation
     connectionTimeoutMillis: 15000, // More forgiving handshake
     maxUses: 7500
@@ -147,40 +147,25 @@ const pool = new Pool({
 
 
 
-// Move database initialization to async function
-async function initializeDatabase() {
-    try {
-        await new Promise((resolve, reject) => {
-            pool.connect((err, client, release) => {
-                if (err) {
-                    logger.error('Error connecting to database:', err.message);
-                    reject(err);
-                    return;
-                }
-                client.query('SELECT NOW()', (err, result) => {
-                    release();
-                    if (err) {
-                        logger.error('Error executing initial database query:', err.message);
-                        reject(err);
-                        return;
-                    }
-                    logger.info('Database connected successfully!');
-                    resolve();
-                });
-            });
-        });
+const setReady = require('./middleware/readiness')(app, pool);
 
-        await initializeDatabaseSchema(pool);
-        // Note: Migrations are now managed directly in Supabase
-        // Remaining Node.js initialization:
-        await resetSequence(pool);
-        await populateSlugs();
-        await populateEmailPreferences();
-        logger.info('Database initialization completed successfully');
-    } catch (error) {
-        logger.error('Database initialization failed:', error);
-        // Don't exit process, let server continue running
-    }
+// Only static asset directories bypass the session and visitor middleware.
+const publicAssets = express.static(path.join(__dirname,'public'), {
+    maxAge: '1h', index: false, redirect: false
+});
+app.use((req, res, next) => {
+    if (/^\/(assets|styling|language|js|fonts|images)\//.test(req.path) &&
+        /\.(css|js|woff2?|png|svg|webp|jpe?g|ico)$/i.test(req.path)) return publicAssets(req,res,next);
+    next();
+});
+
+async function initializeDatabase() {
+    await pool.query('SELECT 1');
+    await initializeDatabaseSchema(pool);
+    if (process.env.REPAIR_SEQUENCES_ON_START === 'true') await resetSequence(pool);
+    await populateSlugs();
+    await populateEmailPreferences();
+    logger.info('Database initialization completed successfully');
 }
 
 function slugify(text) {
@@ -386,6 +371,20 @@ async function populateEmailPreferences() {
 
 
 // --- Core Middleware Stack (Ordered for Security & Reliability) ---
+app.use((req,res,next) => {
+    const start = performance.now();
+    res.once('finish', () => {
+        const elapsed = Math.round(performance.now() - start);
+        if (elapsed >= 2000 || res.statusCode >= 500) {
+            // Report route templates only, never request bodies, query strings or IDs.
+            logger.warn('Slow or failed response', {
+                method: req.method, route: req.route?.path || 'unmatched',
+                status: res.statusCode, elapsedMs: elapsed, poolWaiters: pool.waitingCount
+            });
+        }
+    });
+    next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -467,7 +466,7 @@ const csrfProtection = (req, res, next) => {
     // Exception for specific admin actions or logout if needed
     // Use req.path instead of originalUrl to avoid query string issues, and normalize trailing slashes
     const cleanPath = req.path.replace(/\/$/, '');
-    const isSpecialAction = (cleanPath === '/admin/generate-job-access-key' && req.session.userType === 'admin') ||
+    const isSpecialAction =
                             (cleanPath === '/api/logout') ||
                             (cleanPath === '/api/auth/logout');
 
@@ -480,11 +479,6 @@ const csrfProtection = (req, res, next) => {
             clientTokenPresent: !!clientToken,
             sessionTokenPresent: !!req.session.csrfToken,
             tokenMatch: clientToken === req.session.csrfToken,
-            clientTokenLength: clientToken ? clientToken.length : 0,
-            sessionTokenLength: req.session.csrfToken ? req.session.csrfToken.length : 0,
-            clientTokenStart: clientToken ? (typeof clientToken === 'string' ? clientToken.substring(0, 4) + '...' : 'TYPE:' + typeof clientToken) : 'NONE',
-            sessionTokenStart: req.session.csrfToken ? req.session.csrfToken.substring(0, 4) + '...' : 'NONE',
-            sessionID: req.sessionID,
             ip: req.ip
         });
         
@@ -526,8 +520,6 @@ app.use(morgan(morganFormat, {
     }
 }));
 
-// --- Fast AF: Static Assets ---
-// We serve static assets after sessions to ensure they carry session state for SEO and Auth scripts.
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, path) => {
         if (path.endsWith('.js')) {
@@ -597,6 +589,7 @@ const apiLimiter = rateLimit({
 
 // Apply general rate limiting to all API routes
 app.use('/api', apiLimiter);
+app.use(require('./middleware/directAccess').refreshGrants(pool));
 
 // Validation middleware
 const handleValidationErrors = (req, res, next) => {
@@ -870,12 +863,12 @@ async function generateSitemap(pool) {
     let client;
     try {
         client = await pool.connect();
-        const siteUrl = process.env.BASE_URL || 'https://hirly.net';
+        const siteUrl = require('./services/publicSite').publicOrigin();
         
         // Static pages
         const staticPages = [
             '', '/jobs', '/talent', '/about', '/contact', '/employers', 
-            '/for-individuals', '/for-companies', '/for-professionals', '/services'
+            '/for-individuals', '/for-companies', '/for-professionals', '/pilot', '/services'
         ];
 
         // Fetch dynamic jobs with company names for slug generation
@@ -974,7 +967,7 @@ app.get('/jobs/rss', async (req, res) => {
     let client;
     try {
         client = await pool.connect();
-        const siteUrl = process.env.BASE_URL || 'https://hirly.net';
+        const siteUrl = require('./services/publicSite').publicOrigin();
         const result = await client.query(`
             SELECT 
                 j.id, j.title, j.description, j.created_at,
@@ -1005,7 +998,7 @@ app.get('/jobs/rss', async (req, res) => {
 });
 
 app.get('/robots.txt', (req, res) => {
-    const siteUrl = process.env.BASE_URL || 'https://hirly.net';
+    const siteUrl = require('./services/publicSite').publicOrigin();
     let robots = 'User-agent: *\n';
     robots += 'Allow: /\n';
     robots += 'Disallow: /admin/\n';
@@ -1182,7 +1175,17 @@ function isEmployer(req, res, next) {
     res.status(403).send('Access Denied: Employer account required.');
 }
 
-function isEmployerOrDirectAccess(req, res, next) {
+async function isEmployerOrDirectAccess(req, res, next) {
+    if (req.pilotBatch && req.pilotBatch.id === req.params.jobId) return next();
+    if (req.params.jobId && req.originalUrl.toLowerCase().startsWith('/api/ai/')) {
+        if (req.session.jobAccess?.[req.params.jobId]?.unlockedAt) return next();
+        if (req.session.userType === 'admin' && req.session.userId) return next();
+        try {
+            if (req.session.userType === 'employer' && req.session.userId &&
+                (await pool.query('SELECT 1 FROM jobs WHERE id=$1 AND employer_id=$2', [req.params.jobId,req.session.userId])).rowCount) return next();
+            return res.status(403).json({ error: 'Job access required.' });
+        } catch (error) { return next(error); }
+    }
     // 1. Normal employer check
     if (req.session.userId && req.session.userType === 'employer') {
         return next();
@@ -1349,7 +1352,7 @@ const isEmailVerified = async (req, res, next) => {
 app.post('/api/contact', async (req, res) => {
     try {
         const formData = req.body;
-        logger.info('Contact form submission received', { formData });
+        logger.info('Contact form submission received');
         const emailResult = await sendContactFormEmail(formData);
         if (emailResult.success) {
             res.json({ success: true, message: 'Message sent successfully.' });
@@ -1465,6 +1468,7 @@ global.emailCampaignProgress = emailCampaignProgress; // Make it globally access
 
 // --- Jobs routes registered in routes/jobs.js ---
 const registerJobsRoutes = require('./routes/jobs');
+require('./routes/pilot')(app, pool, isAdmin);
 const { autoCloseExpiredJobs } = registerJobsRoutes(app, pool, {
     isAuthenticated,
     isAdmin,
@@ -1727,11 +1731,6 @@ app.use('/api', (req, res) => {
     res.status(404).json({ error: 'API Endpoint not found' });
 });
 
-// Health check endpoint for Cloud Run
-app.get('/health', (req, res) => {
-    res.status(200).json({ status: 'healthy', timestamp: new Date().toISOString() });
-});
-
 // Silence DevTools and common noise requests
 app.use((req, res, next) => {
     if (req.path.includes('.well-known') || req.path.includes('favicon.ico') || req.path.includes('robots.txt')) {
@@ -1757,17 +1756,21 @@ const server = app.listen(PORT, () => {
     // Initialize Socket.io
     initRealtime(server, pool);
 
-    // Initialize schedule and database asynchronously
-    if (process.env.DISABLE_INTERNAL_CRON === 'true') {
-        logger.info('Internal cron scheduler is DISABLED (External trigger mode)');
-    } else {
-        jobAggregator.initSchedule();
-        employerOutreach.initSchedule();
-        logger.info('Internal cron scheduler is ACTIVE');
-    }
-
     initializeDatabase().then(async () => {
+        require('./services/pilotQueue').start(pool);
+        if (process.env.DISABLE_INTERNAL_CRON === 'true') {
+            logger.info('Internal cron scheduler is DISABLED (External trigger mode)');
+        } else {
+            await jobAggregator.initSchedule();
+            employerOutreach.initSchedule();
+            logger.info('Internal cron scheduler is ACTIVE');
+        }
+        setReady(true);
         logger.info('Job Aggregation Service ready for full operation.');
+    }).catch(error => {
+        setReady(false);
+        logger.error('Startup failed. Check migrations and database connectivity.', error);
+        process.exit(1);
     });
 
     // Start performance monitoring
@@ -1775,12 +1778,14 @@ const server = app.listen(PORT, () => {
 
     // Log performance stats every 5 minutes
     setInterval(() => {
+        performanceMonitor.updateConnectionPoolStats(pool);
         performanceMonitor.logCurrentStats();
     }, 5 * 60 * 1000);
 
     // Log initial baseline
     setTimeout(() => {
         logger.info('Logging initial performance baseline');
+        performanceMonitor.updateConnectionPoolStats(pool);
         performanceMonitor.logCurrentStats();
     }, 10000); // Wait 10 seconds for initial requests
 }).on('error', (err) => {
@@ -1793,6 +1798,7 @@ const server = app.listen(PORT, () => {
 });
 
 async function gracefulShutdown(signal) {
+    setReady(false);
     logger.info(`Received ${signal}. Performing graceful shutdown...`);
 
     try {

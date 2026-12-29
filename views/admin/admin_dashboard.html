@@ -107,6 +107,9 @@
                         <i class="fas fa-robot mr-3 w-5 text-lg group-hover:scale-110 transition-transform"></i>
                         <span>Aggregated Jobs</span>
                     </a>
+                    <a href="/admin/pilot" class="flex items-center py-3 px-4 rounded-xl group">
+                        <i class="fas fa-file-lines mr-3 w-5 text-lg"></i>Bulk CV Analysis
+                    </a>
                     <a href="#jobs" data-section="jobs" class="flex items-center py-3 px-4 rounded-xl transition-all group">
                         <i class="fas fa-briefcase mr-3 w-5 text-lg group-hover:scale-110 transition-transform"></i>
                         <span>Jobs</span>
@@ -402,6 +405,10 @@
                         <div>
                             <h2 class="text-2xl font-bold text-gray-900">Aggregator</h2>
                             <p class="text-sm text-gray-500 font-medium">Intelligence sources and automated discovery</p>
+                            <div class="flex items-center gap-4 mt-3">
+                                <a href="/admin/job-aggregator" class="inline-flex items-center gap-2 text-xs font-bold text-indigo-600 hover:text-indigo-800"><i class="fas fa-chart-line"></i> Open aggregation control center</a>
+                                <a href="/admin/job-sanitizer" class="inline-flex items-center gap-2 text-xs font-bold text-rose-600 hover:text-rose-800"><i class="fas fa-broom"></i> Open job sanitizer</a>
+                            </div>
                         </div>
                         <div class="flex items-center gap-3">
                             <button id="addSourceBtn" class="btn-saas-primary flex items-center gap-2">
@@ -491,7 +498,7 @@
                             <h3 class="text-2xl font-black text-gray-900" id="activeAggregatedCount">0</h3>
                         </div>
                         <div class="saas-card p-6 border-l-4 border-blue-500">
-                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Total Applications</p>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">External Apply Clicks</p>
                             <h3 class="text-2xl font-black text-gray-900" id="totalAggregatedApps">0</h3>
                         </div>
                     </div>
@@ -539,7 +546,7 @@
                                         <th>Job & Company</th>
                                         <th>Source</th>
                                         <th class="text-center cursor-pointer hover:text-indigo-600 transition-colors agg-sort-btn" data-sort="app_count">
-                                            Apps <i class="fas fa-sort ml-1 text-[10px] opacity-50"></i>
+                                            Apply clicks <i class="fas fa-sort ml-1 text-[10px] opacity-50"></i>
                                         </th>
                                         <th class="text-center cursor-pointer hover:text-indigo-600 transition-colors agg-sort-btn" data-sort="views">
                                             Views <i class="fas fa-sort ml-1 text-[10px] opacity-50"></i>
@@ -1353,7 +1360,6 @@
                         <select id="sourceType" class="input-saas select-saas">
                             <option value="scraper">Direct Scraper</option>
                             <option value="rss">RSS Feed</option>
-                            <option value="api">API</option>
                         </select>
                     </div>
                 </div>
@@ -1428,7 +1434,7 @@
                         <div class="space-y-1">
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Secure Access Key</label>
                             <div class="relative">
-                                <input type="text" id="directEmployerPassword" class="input-saas w-full pr-10 font-mono" placeholder="Enter a password">
+                                <input type="text" id="directEmployerPassword" class="input-saas w-full pr-10 font-mono" placeholder="16 characters minimum">
                                 <button id="generateDirectPass" class="absolute right-3 top-1/2 -translate-y-1/2 text-indigo-600 hover:text-indigo-800" title="Suggest a password">
                                     <i class="fas fa-sync-alt"></i>
                                 </button>
@@ -1448,6 +1454,10 @@
                 </div>
 
                 <div id="directAccessResult" class="hidden space-y-6 animate-fade-in">
+                    <div class="text-sm"><p id="accessExpiry"></p>
+                      <button id="resetJobExpiry" class="text-indigo-700 mr-4">Set expiry / enable</button>
+                      <button id="disableJobAccess" class="text-red-700">Disable access</button>
+                    </div>
                     <button id="changeDirectPassword" class="btn-saas-secondary w-full">Replace Password</button>
                     <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-xl flex items-center gap-3">
                         <i class="fas fa-check-circle text-emerald-500"></i>

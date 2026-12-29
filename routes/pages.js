@@ -5,6 +5,8 @@ const logger = require('../utils/logger');
 
 module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessional, isEmployer, isEmployerOrDirectAccess, isEmployerVerified, isAdmin, pool }) {
   const router = express.Router();
+  const { publicStats, canonicalUrl, publicOrigin } = require('../services/publicSite');
+  const renderStats = publicStats(pool,logger);
 
   const ROOT_DIR = path.join(__dirname, '..');
   const VIEWS_DIR = path.join(ROOT_DIR, 'views');
@@ -45,15 +47,13 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
    * Inject Global SEO Tags (Canonical, Hreflang)
    */
   function injectGlobalSEO(html, req) {
-    const siteUrl = process.env.BASE_URL || 'https://hirly.net';
-    const currentUrl = `${siteUrl}${req.path}`;
+    const currentUrl = canonicalUrl(req.path);
+    html = html.replace(/(<meta (?:property|name)="(?:og|twitter):url" content=")[^"]*"/g, (_,tag)=>tag+currentUrl+'"')
+      .replace(/(<meta (?:property|name)="(?:og|twitter):image" content=")\/assets\//g, '$1'+publicOrigin()+'/assets/');
     
     const seoTags = `
     <!-- Institutional SEO -->
     <link rel="canonical" href="${currentUrl}" />
-    <link rel="alternate" hreflang="en" href="${currentUrl}" />
-    <link rel="alternate" hreflang="ar" href="${currentUrl}" />
-    <link rel="alternate" hreflang="x-default" href="${currentUrl}" />
     `;
 
     html = html.replace('</head>', `${seoTags}\n</head>`);
@@ -84,7 +84,12 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
       let html = fs.readFileSync(full, 'utf8');
       
       // Inject Global SEO Tags
-      html = injectGlobalSEO(html, req);
+      html = injectGlobalSEO(await renderStats(html), req);
+      if (full.startsWith(path.join(VIEWS_DIR,'hirly') + path.sep) || full.startsWith(path.join(VIEWS_DIR,'legal') + path.sep) ||
+          ['signup.html','login.html'].includes(path.basename(full))) {
+        html = html.replace('</head>', '<link rel="stylesheet" href="/styling/public-site.css"></head>')
+          .replace(/<body\b/, '<body data-public-site');
+      }
 
       // Page-specific SEO overrides
       const page = path.basename(full, '.html');
@@ -169,6 +174,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
 
   router.get('/:group/:page.html', (req, res, next) => {
     const { group, page } = req.params;
+    if (page === 'privacy' && ['technical','legal'].includes(group)) return res.redirect(301,'/privacy');
     if (!ALLOWED_GROUPS.includes(group)) {
       const err = new Error('Page not found');
       err.statusCode = 404;
@@ -197,11 +203,11 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     'hire_dashboard', 'about', 'contact', 'post_job', 'ai',
     'profile', 'applicants', 'admin_dashboard',
     'employer_profile', 'email_verification_pending', 'start', 'employers', 'services', 'interviews_analysis', 'talent', 'privacy', 'terms', 'cookies',
-    'for-individuals', 'for-companies', 'for-professionals', 'employer_review'
+    'for-individuals', 'for-companies', 'for-professionals', 'pilot', 'employer_review'
   ];
 
   htmlPages.forEach(page => {
-    if (['dashboard', 'hire_dashboard', 'post_job', 'applicants', 'profile', 'admin_dashboard', 'forgot_password', 'reset_password', 'ai', 'interviews_analysis'].includes(page)) {
+    if (['privacy', 'dashboard', 'hire_dashboard', 'post_job', 'applicants', 'profile', 'admin_dashboard', 'forgot_password', 'reset_password', 'ai', 'interviews_analysis'].includes(page)) {
       return;
     }
     router.get(`/${page}`, (req, res, next) => {
@@ -391,7 +397,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
     sendSmart(req, res, next, [path.join('employer', 'post_job.html'), 'post_job.html']);
   });
 
-  router.get(['/applicants', '/applicants.html'], isEmployerOrDirectAccess, async (req, res, next) => {
+  router.get(['/applicants', '/applicants.html', '/employer/applicants.html'], isEmployerOrDirectAccess, async (req, res, next) => {
     sendSmart(req, res, next, [path.join('employer', 'applicants.html'), 'applicants.html']);
   });
 
@@ -473,7 +479,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
   router.get(['/talent/:slug', '/:slug', '/@:slug', '/u/:slug'], async (req, res, next) => {
     let slug = req.params.slug;
     const reqPath = req.path;
-    const siteUrl = process.env.BASE_URL || 'https://hirly.net';
+    const siteUrl = publicOrigin();
     
     // Clean up slug if it has prefix
     if (slug.startsWith('@')) slug = slug.substring(1);
@@ -527,7 +533,7 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
   router.get('/robots.txt', (req, res) => {
     const robots = `User-agent: *
 Allow: /
-Sitemap: ${process.env.BASE_URL || 'https://hirly.net'}/sitemap.xml
+Sitemap: ${publicOrigin()}/sitemap.xml
 
 User-agent: GPTBot
 Disallow: /admin/
@@ -539,12 +545,13 @@ Disallow: /hire_dashboard/`;
 
   router.get('/sitemap.xml', async (req, res) => {
     try {
-      const siteUrl = process.env.BASE_URL || 'https://hirly.net';
+      const siteUrl = publicOrigin();
       let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${siteUrl}/</loc><priority>1.0</priority></url>
   <url><loc>${siteUrl}/jobs</loc><priority>0.9</priority></url>
   <url><loc>${siteUrl}/talent</loc><priority>0.9</priority></url>
+  <url><loc>${siteUrl}/pilot</loc><priority>0.8</priority></url>
   <url><loc>${siteUrl}/about</loc><priority>0.7</priority></url>
   <url><loc>${siteUrl}/contact</loc><priority>0.7</priority></url>`;
 

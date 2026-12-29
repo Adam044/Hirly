@@ -7,6 +7,9 @@ test('admin modal preserves credentials and requires explicit replacement', asyn
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
+    await page.route('http://localhost/admin', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await page.goto('http://localhost/admin');
+    await page.evaluate(() => { document.cookie = 'XSRF-TOKEN=test-token'; });
     const html = fs.readFileSync('views/admin/admin_dashboard.html', 'utf8');
     const start = html.indexOf('<div id="directAccessModal"');
     const end = html.indexOf('<div id="confirmationModal"', start);
@@ -38,6 +41,7 @@ test('admin modal preserves credentials and requires explicit replacement', asyn
     await page.locator('#acknowledgeDirectReplacement').check();
     await page.locator('#confirmDirectAccess').click();
     const payload = await page.evaluate(() => JSON.parse(calls.find(c => c.options?.method === 'POST').options.body));
+    assert.equal(await page.evaluate(() => calls.find(c => c.options?.method === 'POST').options.headers['x-xsrf-token']), 'test-token');
     assert.equal(payload.rotate, true);
     assert.equal(payload.customKey, 'replacement-password');
     await page.evaluate(() => {

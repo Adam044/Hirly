@@ -3,6 +3,7 @@
 // It will be loaded by pages that need access to this structured, translatable data.
 
 // Define window.palestinianCitiesTranslations directly for easier access by other scripts
+(function (window) {
 if (typeof window.palestinianCitiesTranslations === 'undefined') {
     window.palestinianCitiesTranslations = {
         // --- Cities grouped by Country ---
@@ -273,3 +274,5 @@ if (typeof window.palestinianCitiesTranslations === 'undefined') {
 } else {
     console.warn("window.palestinianCitiesTranslations is already defined. Ensure cities-translations.js is loaded once.");
 }
+
+})(typeof window === 'undefined' ? module.exports : window);

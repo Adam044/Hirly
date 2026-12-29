@@ -385,6 +385,17 @@ async function loadComponent(componentName, placeholderId) {
  * This function is called after the header's HTML is loaded.
  */
 async function initializeHeaderScripts() {
+    const publicPage = document.body.hasAttribute('data-public-site');
+    if (publicPage) {
+        const nav = document.querySelector('.site-links');
+        if (nav) {
+            nav.hidden = false;
+            const path = location.pathname.replace(/\.html$/, '');
+            nav.querySelectorAll('a').forEach(a => {
+                if (a.pathname === path) a.setAttribute('aria-current','page');
+            });
+        }
+    }
     // Desktop language switcher update
     const langLabel = document.getElementById('langLabel');
     const langFlagIcon = document.getElementById('langFlagIcon');
@@ -420,6 +431,19 @@ async function initializeHeaderScripts() {
             // Mobile avatar is handled inside initializeMobileMenu when hamburger is clicked.
             // Desktop avatar elements have been removed for a simpler header.
         }
+    }
+
+    const actions = document.querySelector('.site-actions');
+    if (publicPage && actions) {
+        if (window.isAuthenticated && window.currentUser) {
+            const dashboard = actions.querySelector('.site-primary');
+            const type = window.currentUser.user_type;
+            dashboard.href = type === 'admin' ? '/admin_dashboard.html' : type === 'employer' ? '/hire_dashboard.html' : '/dashboard.html';
+            dashboard.dataset.langKey = 'site_dashboard';
+            dashboard.textContent = window.translations?.site_dashboard?.[window.currentLanguage] || 'Dashboard';
+            actions.replaceChildren(dashboard);
+        }
+        actions.hidden = false;
     }
 
     // Set active nav link after header is loaded
@@ -602,9 +626,11 @@ async function initializeMobileMenu() {
 
     // Populate Main Links (always present)
     const defaultNavItems = [
-        { href: '/index.html', icon: 'fas fa-home', langKey: 'homepage_title' },
-        { href: '/jobs.html', icon: 'fas fa-briefcase', langKey: 'jobs' },
-        { href: '/talent.html', icon: 'fas fa-user-tie', langKey: 'professionals' },
+        { href: '/', icon: 'fas fa-home', langKey: 'homepage_title' },
+        { href: '/jobs', icon: 'fas fa-briefcase', langKey: 'jobs' },
+        { href: '/talent', icon: 'fas fa-user-tie', langKey: 'professionals' },
+        { href: '/for-companies', icon: 'fas fa-building', langKey: 'site_companies' },
+        { href: '/pilot', icon: 'fas fa-file-lines', langKey: 'site_pilot' },
         { href: '/about.html', icon: 'fas fa-info-circle', langKey: 'about_us' },
         { href: '/contact.html', icon: 'fas fa-envelope', langKey: 'contact_us' }
     ];

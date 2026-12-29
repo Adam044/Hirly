@@ -1692,7 +1692,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const prefillType = urlParams.get('type');
     const claimJobId = urlParams.get('claimJobId');
 
-    if (prefillType === 'employer') {
+    if (prefillType === 'employer' || prefillType === 'client') {
         userType = 'employer';
         // Auto-select Employer card in Step 1
         const employerCard = document.getElementById('initialUserTypeEmployer');

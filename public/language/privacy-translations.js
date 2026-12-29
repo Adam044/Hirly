@@ -10,8 +10,8 @@ if (typeof window.addTranslations === 'function') {
             "ar": "آخر تحديث"
         },
         "last_updated_date": {
-            "en": "August 29, 2026",
-            "ar": "29 أغسطس 2026"
+            "en": "December 29, 2026",
+            "ar": "29 ديسمبر 2026"
         },
         "privacy_intro_title": {
             "en": "1. Introduction",
@@ -92,3 +92,12 @@ if (typeof window.addTranslations === 'function') {
         window.applyTranslations(window.currentLanguage || 'ar');
     }
 }
+
+window.addTranslations({
+    privacy_sharing:{en:'We do not sell personal information. Hirly shares information with hiring teams and service providers to operate the features described here.', ar:'لا نبيع المعلومات الشخصية. تشارك هايرلي المعلومات مع فرق التوظيف ومزودي الخدمات لتشغيل الميزات الموضحة هنا.'},
+    privacy_pilot:{ en:'6. Hiring with Hirly Pilot', ar:'٦. التوظيف باستخدام هايرلي بايلوت' },
+    privacy_imports:{ en:'Companies can provide CVs for candidates who do not have a Hirly account. We extract contact details, location and job titles when available.', ar:'يمكن للشركات تزويدنا بسير ذاتية لمرشحين ليس لديهم حساب على هايرلي. نستخرج بيانات الاتصال والموقع والمسمى الوظيفي عند توفرها.' },
+    privacy_review:{ en:'For AI evaluation, we send CV text, relevant profile information when available and job requirements to DeepSeek. Scores and summaries support human review. Please check the original documents.', ar:'للتقييم بالذكاء الاصطناعي نرسل نص السيرة الذاتية وبيانات الملف المهني ذات الصلة عند توفرها ومتطلبات الوظيفة إلى DeepSeek. تساعد الدرجات والملخصات في المراجعة البشرية. يرجى التحقق من المستندات الأصلية.' },
+    privacy_access:{ en:'Hirly administrators manage imported batches. Anyone with an active link and password can review results and download CVs. Link expiry does not delete records. We retain the files and results until manual or scheduled batch deletion. Downloaded copies may remain with the recipient.', ar:'يدير مسؤولو هايرلي دفعات الملفات المستوردة. يمكن لأي شخص لديه رابط فعّال وكلمة المرور مراجعة النتائج وتنزيل الملفات. نحتفظ بالملفات والنتائج حتى حذف الدفعة يدوياً أو في الموعد المحدد ولا يحذفها انتهاء صلاحية الرابط. قد تبقى النسخ التي تم تنزيلها لدى المستلم.' },
+    privacy_requests:{ en:'To request access, correction or deletion, contact the hiring company or Hirly. Include the company name and role, without attaching your CV.', ar:'لطلب الاطلاع أو التصحيح أو الحذف، تواصل مع الشركة الموظفة أو هايرلي واذكر اسم الشركة والوظيفة دون إرفاق سيرتك الذاتية.' }
+});

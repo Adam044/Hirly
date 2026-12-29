@@ -1,0 +1,130 @@
+body:has(#secureAccessGate[open]) { overflow: hidden; }
+#secureAccessGate {
+  --ink: #192234;
+  --accent: #4b54cb;
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: auto;
+  border: 0;
+  background: #f6f7f9;
+  color: var(--ink);
+  color-scheme: light;
+  text-align: left;
+  font: 400 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: normal;
+}
+#secureAccessGate[open] { display: flex; flex-direction: column; }
+#secureAccessGate:not([open]) { display: none; }
+#secureAccessGate::backdrop { background: #f6f7f9; }
+#secureAccessGate * { box-sizing: border-box; }
+#secureAccessGate .access-bar {
+  background: white;
+  border-bottom: 1px solid #e3e6ed;
+  padding: 0 clamp(20px, 5vw, 80px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 72px;
+}
+#secureAccessGate .access-brand { width: 88px; height: 34px; overflow: hidden; }
+#secureAccessGate .access-brand img { display: block; width: 128px; max-width: none; margin: -31px 0 0 -21px; }
+#secureAccessGate a { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 500; color: #465268; text-decoration: none; }
+#secureAccessGate a:hover { text-decoration: underline; }
+#secureAccessGate svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#secureAccessGate .access-body {
+  flex: 1 0 auto;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  padding: 48px 5vw 48px clamp(36px, 10vw, 220px);
+  background:
+    radial-gradient(ellipse at 40% 115%, #e48d84 0, transparent 40%),
+    radial-gradient(ellipse at 0 100%, #7163da, transparent 65%),
+    linear-gradient(140deg, #17224c, #34399a 55%, #aaa3f5);
+}
+#secureAccessGate .access-body::before,
+#secureAccessGate .access-body::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+#secureAccessGate .access-body::before {
+  inset: -5px -5px -5px 39%;
+  background: linear-gradient(130deg, #514acc42, #fca56918 60%, #231a5944),
+    url("/assets/cta-employer-bg-1600.webp") center / cover no-repeat;
+  filter: blur(2px) saturate(1.18);
+  mask-image: linear-gradient(to right, transparent, #000 40%);
+}
+#secureAccessGate .access-body::after {
+  width: 115%;
+  height: 165%;
+  left: max(46%, calc(10vw + 500px));
+  top: -22%;
+  border-radius: 50%;
+  border: 1px solid #ffffff68;
+  box-shadow: 0 0 0 22px #ffffff09, 0 0 0 23px #ffffff25, 0 0 0 64px #ffffff07;
+}
+@media (max-width: 1100px) {
+  #secureAccessGate .access-body { padding-left: 5vw; }
+  #secureAccessGate .access-body::before { left: 45%; }
+  #secureAccessGate .access-body::after { left: calc(5vw + 484px); }
+}
+@media (max-width: 820px) {
+  #secureAccessGate .access-body { justify-items: center; padding: clamp(144px, 30vh, 270px) 24px 42px; }
+  #secureAccessGate .access-body::before {
+    inset: -5px -5px auto;
+    height: clamp(230px, 43vh, 390px);
+    filter: blur(1.2px) saturate(1.18);
+    mask-image: linear-gradient(#000 35%, transparent 98%);
+  }
+  #secureAccessGate .access-body::after { width: 170%; height: 130%; left: -35%; top: clamp(150px, 30vh, 270px); }
+}
+#secureAccessGate form {
+  width: min(100%, 444px);
+  padding: 38px 40px 32px;
+  margin: 0;
+  background: white;
+  border: 1px solid #dfe3eb;
+  border-radius: 12px;
+  box-shadow: 0 16px 48px #12163e29;
+}
+#secureAccessGate h1 { color: var(--ink); font-family: inherit; font-size: 27px; font-weight: 600; line-height: 1.25; letter-spacing: -.035em; margin: 0; }
+#secureAccessGate p { font: inherit; color: #576479; margin: 10px 0 0; }
+#secureAccessGate label { display: block; font-size: 14px; font-weight: 600; margin: 26px 0 7px; }
+#secureAccessGate .access-field { position: relative; }
+#secureAccessGate input {
+  width: 100%; height: 46px; padding: 0 48px 0 13px; font: inherit; font-size: 16px;
+  color: var(--ink); background: white; border: 1px solid #b9c2d1; border-radius: 7px; outline: none;
+}
+#secureAccessGate input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #4b54cb1c; }
+#secureAccessGate input[aria-invalid=true] { border-color: #bb3543; box-shadow: 0 0 0 3px #bb354312; }
+#secureAccessGate input::-ms-reveal { display: none; }
+#secureAccessGate button { cursor: pointer; font: inherit; border: none; border-radius: 7px; padding: 0; }
+#secureAccessGate :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#secureAccessGate #accessVisibility { position: absolute; right: 1px; top: 1px; width: 44px; height: 44px; background: transparent; display: grid; place-items: center; color: #5b6880; }
+#secureAccessGate #accessVisibility:hover { color: var(--ink); }
+#secureAccessGate #accessVisibility svg { width: 20px; height: 20px; }
+#secureAccessGate input[type=password] + button .access-slash { display: none; }
+#secureAccessGate #accessErrorMessage { color: #ae2739; font-size: 14px; }
+#secureAccessGate #accessErrorMessage:empty { display: none; }
+#secureAccessGate #verifyAccessBtn { width: 100%; height: 46px; font-weight: 600; color: white; background: var(--accent); margin-top: 20px; }
+#secureAccessGate #verifyAccessBtn:hover { background: #3942b6; }
+#secureAccessGate #verifyAccessBtn:disabled { opacity: .7; cursor: wait; }
+#secureAccessGate .access-help { font-size: 14px; border-top: 1px solid #e7e9ef; padding-top: 20px; margin-top: 26px; }
+@media (max-width: 500px) {
+  #secureAccessGate { background: white; }
+  #secureAccessGate .access-bar { min-height: 62px; }
+  #secureAccessGate .access-body { align-items: start; padding-inline: 16px; }
+  #secureAccessGate form { padding: 26px 20px; }
+}

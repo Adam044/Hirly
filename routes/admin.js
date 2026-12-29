@@ -1,12 +1,14 @@
 const express = require('express');
 const path = require('path');
-const crypto = require('crypto');
+
 const bcrypt = require('bcryptjs');
+const { audit, newKey } = require('../middleware/directAccess');
 const { encryptAccessKey, decryptAccessKey } = require('../utils/directAccessKey');
 const { getAvailableTemplates, getTemplateContent } = require('../utils/templateHelper');
 const logger = require('../utils/logger');
 const { logoFetcher } = require('../utils/companyLogoFetcher');
 const { logLiveEvent } = require('../realtime/manager');
+const { normalizeExternalJobUrl } = require('../utils/externalJobUrl');
 
 module.exports = function registerAdminRoutes(app, pool, {
   isAuthenticated,
@@ -701,7 +703,7 @@ module.exports = function registerAdminRoutes(app, pool, {
     let client;
     try {
       client = await pool.connect();
-      const result = await client.query('SELECT * FROM job_sources ORDER BY priority DESC, created_at DESC');
+      const result = await client.query('SELECT * FROM job_sources ORDER BY priority ASC, created_at DESC');
       res.json({ success: true, sources: result.rows });
     } catch (error) {
       logger.error('Error fetching job sources:', error);
@@ -713,12 +715,18 @@ module.exports = function registerAdminRoutes(app, pool, {
     let client;
     const { name, type, country_code, base_url, config, active, priority } = req.body;
     try {
+      if (!name || !['rss', 'scraper'].includes(type)) return res.status(400).json({ success: false, error: 'Only RSS and supported scraper sources can be configured here.' });
+      const safeBaseUrl = normalizeExternalJobUrl(base_url);
+      if (!safeBaseUrl) return res.status(400).json({ success: false, error: 'Enter a safe public HTTP(S) source URL.' });
+      const parsedUrl = new URL(safeBaseUrl);
+      if (type === 'scraper' && !/(^|\.)jobs\.ps$/i.test(parsedUrl.hostname)) return res.status(400).json({ success: false, error: 'This scraper adapter currently supports Jobs.ps sources only.' });
+      if (config && (typeof config !== 'object' || Array.isArray(config))) return res.status(400).json({ success: false, error: 'Source configuration must be a JSON object.' });
       client = await pool.connect();
       const result = await client.query(
         `INSERT INTO job_sources (name, type, country_code, base_url, config, active, priority) 
          VALUES ($1, $2, $3, $4, $5, $6, $7) 
          RETURNING *`,
-        [name, type, country_code, base_url, config || {}, active !== false, priority || 100]
+        [String(name).trim().slice(0, 120), type, String(country_code || '').toUpperCase().slice(0, 2), parsedUrl.toString(), config || {}, active !== false, Math.min(Math.max(Number(priority) || 100, 1), 1000)]
       );
       res.json({ success: true, source: result.rows[0] });
     } catch (error) {
@@ -732,13 +740,18 @@ module.exports = function registerAdminRoutes(app, pool, {
     const { id } = req.params;
     const { name, type, country_code, base_url, config, active, priority } = req.body;
     try {
+      if (!name || !['rss', 'scraper'].includes(type)) return res.status(400).json({ success: false, error: 'Only RSS and supported scraper sources can be configured here.' });
+      const safeBaseUrl = normalizeExternalJobUrl(base_url);
+      if (!safeBaseUrl) return res.status(400).json({ success: false, error: 'Enter a safe public HTTP(S) source URL.' });
+      const parsedUrl = new URL(safeBaseUrl);
+      if (type === 'scraper' && !/(^|\.)jobs\.ps$/i.test(parsedUrl.hostname)) return res.status(400).json({ success: false, error: 'This scraper adapter currently supports Jobs.ps sources only.' });
       client = await pool.connect();
       const result = await client.query(
         `UPDATE job_sources 
          SET name = $1, type = $2, country_code = $3, base_url = $4, config = $5, active = $6, priority = $7, updated_at = NOW()
          WHERE id = $8 
          RETURNING *`,
-        [name, type, country_code, base_url, config, active, priority, id]
+        [String(name).trim().slice(0, 120), type, String(country_code || '').toUpperCase().slice(0, 2), parsedUrl.toString(), config || {}, active !== false, Math.min(Math.max(Number(priority) || 100, 1), 1000), id]
       );
       if (result.rowCount === 0) return res.status(404).json({ success: false, error: 'Source not found.' });
       res.json({ success: true, source: result.rows[0] });
@@ -753,8 +766,9 @@ module.exports = function registerAdminRoutes(app, pool, {
     const { id } = req.params;
     try {
       client = await pool.connect();
-      await client.query('DELETE FROM job_sources WHERE id = $1', [id]);
-      res.json({ success: true, message: 'Job source deleted successfully.' });
+      const result = await client.query('UPDATE job_sources SET active = false, updated_at = NOW() WHERE id = $1 RETURNING id', [id]);
+      if (!result.rowCount) return res.status(404).json({ success: false, error: 'Source not found.' });
+      res.json({ success: true, message: 'Job source archived.' });
     } catch (error) {
       logger.error('Error deleting job source:', error);
       res.status(500).json({ success: false, error: 'Failed to delete job source.' });
@@ -769,11 +783,9 @@ module.exports = function registerAdminRoutes(app, pool, {
         return res.status(503).json({ success: false, error: 'Job Aggregator Service is still initializing.' });
       }
 
-      // Trigger single source scan in background
-      jobAggregator.runAggregation({ sourceId: id })
-        .catch(err => logger.error(`Manual source scan failed for ${id}:`, err));
-
-      res.json({ success: true, message: 'Source scan triggered in background.' });
+      const start = await jobAggregator.startAggregation({ sourceId: id, trigger: 'manual' });
+      if (!start.accepted) return res.status(409).json({ success: false, error: 'An aggregation run is already active.' });
+      res.json({ success: true, runId: start.runId, message: 'Source scan started.' });
     } catch (error) {
       logger.error('Error triggering source scan:', error);
       res.status(500).json({ success: false, error: 'Failed to trigger scan.' });
@@ -796,21 +808,23 @@ module.exports = function registerAdminRoutes(app, pool, {
         return res.status(503).json({ success: false, error: 'Job Aggregator Service is still initializing. Please try again in a few seconds.' });
       }
 
-      const { countries, keywords, deepScan, sources, intelligenceSources, maxPages, lookbackDays, remoteMarketFilter } = req.body;
+      const allowedSources = new Set(['jooble', 'adzuna', 'intelligence', 'remote']);
+      const allowedMarkets = new Set(['all', 'arab', 'non-arab']);
+      const countries = Array.isArray(req.body.countries) ? req.body.countries.slice(0, 20).map(String) : [];
+      const keywords = Array.isArray(req.body.keywords) ? req.body.keywords.slice(0, 20).map(value => String(value).trim()).filter(Boolean) : [];
+      const sources = Array.isArray(req.body.sources) ? req.body.sources.filter(source => allowedSources.has(source)) : [];
+      const intelligenceSources = Array.isArray(req.body.intelligenceSources) ? req.body.intelligenceSources.slice(0, 100).map(String) : [];
+      const maxPages = Math.min(Math.max(Number(req.body.maxPages) || 1, 1), 10);
+      const lookbackDays = Math.min(Math.max(Number(req.body.lookbackDays) || 0, 0), 90);
+      const remoteMarketFilter = allowedMarkets.has(req.body.remoteMarketFilter) ? req.body.remoteMarketFilter : 'all';
+      if (!sources.length) return res.status(400).json({ success: false, error: 'Select at least one source.' });
 
-      // Run in background
-      jobAggregator.runAggregation({ 
-        countries, 
-        keywords, 
-        deepScan, 
-        sources,
-        intelligenceSources,
-        maxPages,
-        lookbackDays,
-        remoteMarketFilter
-      }).catch(err => logger.error('Manual aggregation failed:', err));
-
-      res.json({ success: true, message: 'Job aggregation triggered in background.' });
+      const start = await jobAggregator.startAggregation({
+        countries, keywords, deepScan: req.body.deepScan === true, sources,
+        intelligenceSources, maxPages, lookbackDays, remoteMarketFilter, trigger: 'manual'
+      });
+      if (!start.accepted) return res.status(409).json({ success: false, error: 'An aggregation run is already active.' });
+      res.status(202).json({ success: true, runId: start.runId, message: 'Aggregation started.' });
     } catch (error) {
       logger.error('Error triggering job aggregation:', error);
       res.status(500).json({ success: false, error: 'Failed to trigger aggregation.' });
@@ -852,6 +866,17 @@ module.exports = function registerAdminRoutes(app, pool, {
     res.json({ success: true, status: jobAggregator.getStatus() });
   });
 
+  router.get('/admin/job-aggregation-runs', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const jobAggregator = app.get('jobAggregator');
+      if (!jobAggregator) return res.status(503).json({ success: false, error: 'Aggregator is initializing.' });
+      const runs = await jobAggregator.getRunHistory(req.query.limit);
+      res.json({ success: true, runs });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to load aggregation history.' });
+    }
+  });
+
   router.post('/admin/test-aggregator-connections', isAuthenticated, isAdmin, async (req, res) => {
     try {
       const jobAggregator = app.get('jobAggregator');
@@ -859,45 +884,7 @@ module.exports = function registerAdminRoutes(app, pool, {
         return res.status(503).json({ success: false, error: 'Job Aggregator Service is still initializing.' });
       }
 
-      const results = {
-        adzuna: { success: false, message: 'Not tested' },
-        jooble: { success: false, message: 'Not tested' },
-        careerjet: { success: false, message: 'Not tested' }
-      };
-
-      // Test Adzuna (using GB as a safe default)
-      try {
-        const adzunaJobs = await jobAggregator.fetchFromAdzuna('gb', 'job', 1);
-        results.adzuna = { 
-          success: adzunaJobs.length >= 0, 
-          message: adzunaJobs.length > 0 ? `Connected! Found ${adzunaJobs.length} test jobs.` : 'Connected, but no jobs found for test query.' 
-        };
-      } catch (err) {
-        results.adzuna = { success: false, message: err.message };
-      }
-
-      // Test Jooble (using AE as a safe default)
-      try {
-        const joobleJobs = await jobAggregator.fetchFromJooble('ae', 'job', 1);
-        results.jooble = { 
-          success: joobleJobs.length >= 0, 
-          message: joobleJobs.length > 0 ? `Connected! Found ${joobleJobs.length} test jobs.` : 'Connected, but no jobs found for test query.' 
-        };
-      } catch (err) {
-        results.jooble = { success: false, message: err.message };
-      }
-
-      // Test Careerjet (using AE as a safe default)
-      try {
-        const careerjetJobs = await jobAggregator.fetchFromCareerjet('ae', 'job', 1);
-        results.careerjet = { 
-          success: careerjetJobs.length >= 0, 
-          message: careerjetJobs.length > 0 ? `Connected! Found ${careerjetJobs.length} test jobs.` : 'Connected, but no jobs found for test query.' 
-        };
-      } catch (err) {
-        results.careerjet = { success: false, message: err.message };
-      }
-
+      const results = await jobAggregator.testConnections();
       res.json({ success: true, results });
     } catch (error) {
       res.status(500).json({ success: false, error: 'Failed to run connection tests.' });
@@ -912,9 +899,8 @@ module.exports = function registerAdminRoutes(app, pool, {
       }
 
       const { hour, minute } = req.body;
-      if (hour === undefined || minute === undefined) {
-        return res.status(400).json({ success: false, error: 'Hour and minute are required.' });
-      }
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59)
+        return res.status(400).json({ success: false, error: 'Enter a valid time.' });
 
       const cronExpression = `${minute} ${hour} * * *`;
       await jobAggregator.setSchedule(cronExpression);
@@ -943,6 +929,29 @@ module.exports = function registerAdminRoutes(app, pool, {
     } catch (error) {
       logger.error('Error toggling aggregator automation:', error);
       res.status(500).json({ success: false, error: error.message || 'Failed to toggle automation.' });
+    }
+  });
+
+  router.post('/admin/update-job-aggregator-auto-config', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const jobAggregator = app.get('jobAggregator');
+      if (!jobAggregator) return res.status(503).json({ success: false, error: 'Aggregator is initializing.' });
+      const allowedSources = new Set(['jooble', 'adzuna', 'intelligence', 'remote']);
+      const allowedMarkets = new Set(['all', 'arab', 'non-arab']);
+      const options = {
+        sources: Array.isArray(req.body.sources) ? req.body.sources.filter(value => allowedSources.has(value)) : [],
+        countries: Array.isArray(req.body.countries) ? req.body.countries.slice(0, 20).map(String) : [],
+        intelligenceSources: Array.isArray(req.body.intelligenceSources) ? req.body.intelligenceSources.slice(0, 100).map(String) : [],
+        keywords: Array.isArray(req.body.keywords) ? req.body.keywords.slice(0, 20).map(value => String(value).trim()).filter(Boolean) : [],
+        lookbackDays: Math.min(Math.max(Number(req.body.lookbackDays) || 0, 0), 90),
+        maxPages: Math.min(Math.max(Number(req.body.maxPages) || 1, 1), 10),
+        remoteMarketFilter: allowedMarkets.has(req.body.remoteMarketFilter) ? req.body.remoteMarketFilter : 'all'
+      };
+      if (!options.sources.length) return res.status(400).json({ success: false, error: 'Select at least one automatic source.' });
+      const saved = await jobAggregator.setAutoOptions(options);
+      res.json({ success: true, options: saved, message: 'Automatic run configuration saved.' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to save automatic configuration.' });
     }
   });
 
@@ -1489,10 +1498,10 @@ module.exports = function registerAdminRoutes(app, pool, {
       const whereClause = ` WHERE ${whereClauses.join(' AND ')}`;
       
       // Fetch insights
-      const [totalAgg, activeAgg, totalApps] = await Promise.all([
+      const [totalAgg, activeAgg, totalClicks] = await Promise.all([
         client.query('SELECT COUNT(*) FROM jobs WHERE is_external = TRUE'),
         client.query("SELECT COUNT(*) FROM jobs WHERE is_external = TRUE AND status = 'open'"),
-        client.query("SELECT COUNT(*) FROM applications a JOIN jobs j ON a.job_id = j.id WHERE j.is_external = TRUE")
+        client.query("SELECT COALESCE(SUM(external_apply_clicks), 0) AS count FROM jobs WHERE is_external = TRUE")
       ]);
 
       const countRes = await client.query(`SELECT COUNT(*) FROM jobs${whereClause}`, params);
@@ -1501,7 +1510,7 @@ module.exports = function registerAdminRoutes(app, pool, {
       // Allowed sort columns
       const allowedSortColumns = {
         'created_at': 'j.created_at',
-        'app_count': 'app_count',
+        'app_count': 'j.external_apply_clicks',
         'views': 'j.views_count'
       };
       const sortCol = allowedSortColumns[sortBy] || 'j.created_at';
@@ -1510,8 +1519,8 @@ module.exports = function registerAdminRoutes(app, pool, {
       const query = `
         SELECT j.id, j.title, j.external_company_name, j.external_company_logo, j.external_apply_url, j.created_at, j.country, j.city,
                j.views_count as views,
-               (SELECT COUNT(*) FROM applications WHERE job_id = j.id) as app_count,
-               s.name as source_name
+               COALESCE(j.external_apply_clicks, 0) as app_count,
+               COALESCE(s.name, j.external_source, 'External') as source_name
         FROM jobs j
         LEFT JOIN job_sources s ON j.external_source = s.name
         ${whereClause.replace('WHERE ', 'WHERE j.')}
@@ -1527,7 +1536,7 @@ module.exports = function registerAdminRoutes(app, pool, {
         insights: {
           total: totalAgg.rows[0].count,
           active: activeAgg.rows[0].count,
-          applications: totalApps.rows[0].count
+          applications: totalClicks.rows[0].count
         },
         pagination: {
           total: totalCount,
@@ -1892,13 +1901,18 @@ module.exports = function registerAdminRoutes(app, pool, {
     res.sendFile(path.join(__dirname, '../views', 'admin', 'job_aggregator.html'));
   });
 
+  router.get(['/admin/job-sanitizer', '/admin/job_sanitizer.html'], isAuthenticated, isAdmin, (req, res) => {
+    res.sendFile(path.join(__dirname, '../views', 'admin', 'job_sanitizer.html'));
+  });
+
   router.get('/admin/job-access-key/:jobId', isAuthenticated, isAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-      const result = await pool.query('SELECT access_key_encrypted, access_key_hash FROM jobs WHERE id = $1', [req.params.jobId]);
+      const result = await pool.query('SELECT access_key_encrypted, access_key_hash, access_expires_at, is_direct_access_enabled FROM jobs WHERE id = $1', [req.params.jobId]);
       if (!result.rowCount) return res.status(404).json({ success: false, error: 'Job not found.' });
       const job = result.rows[0];
-      res.json({ success: true, provisioned: !!job.access_key_hash, accessKey: job.access_key_encrypted ? decryptAccessKey(job.access_key_encrypted) : null });
+      if (job.access_key_encrypted) await audit(pool, req, 'job/'+req.params.jobId, 'reveal');
+      res.json({ success: true, expires: job.access_expires_at, enabled: job.is_direct_access_enabled, provisioned: !!job.access_key_hash, accessKey: job.access_key_encrypted ? decryptAccessKey(job.access_key_encrypted) : null });
     } catch (error) {
       logger.error('Error loading access details:', error);
       res.status(500).json({ success: false, error: 'Failed to load access details.' });
@@ -1925,18 +1939,19 @@ module.exports = function registerAdminRoutes(app, pool, {
       
       const job = jobCheck.rows[0];
       if (job.access_key_hash && rotate !== true) {
+        await audit(client, req, 'job/'+jobId, 'reveal');
         const accessKey = job.access_key_encrypted ? decryptAccessKey(job.access_key_encrypted) : null;
         await client.query('COMMIT');
         return res.json({ success: true, accessKey, message: 'Existing password preserved.' });
       }
-      if (customKey !== undefined && (typeof customKey !== 'string' || !customKey.trim() || Buffer.byteLength(customKey, 'utf8') > 72)) {
+      if (customKey !== undefined && (typeof customKey !== 'string' || Array.from(customKey.trim()).length < 16 || Buffer.byteLength(customKey, 'utf8') > 72)) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ success: false, error: 'Password must contain 1 to 72 bytes.' });
+        return res.status(400).json({ success: false, error: 'Use at least 16 characters and at most 72 bytes.' });
       }
 
       // 2. Generate or use custom key
       // If customKey is provided, use it. Otherwise generate a clean one.
-      const rawKey = customKey?.trim() || `HIRLY-${crypto.randomBytes(3).toString('hex').toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const rawKey = customKey?.trim() || newKey();
       
       // 3. Hash the key
       const salt = await bcrypt.genSalt(10);
@@ -1944,9 +1959,10 @@ module.exports = function registerAdminRoutes(app, pool, {
 
       // 4. Update job with the hash and enable direct access
       await client.query(
-        'UPDATE jobs SET access_key_hash = $1, access_key_encrypted = $2, is_direct_access_enabled = TRUE WHERE id = $3',
+        `UPDATE jobs SET access_key_hash = $1, access_key_encrypted = $2, is_direct_access_enabled = TRUE, access_version=access_version+1, access_expires_at=now()+interval '30 days' WHERE id = $3`,
         [hash, encryptAccessKey(rawKey), jobId]
       );
+      await audit(client, req, 'job/'+jobId, 'issue');
       await client.query('COMMIT');
 
       logLiveEvent('admin', `Secure access key generated for job <b>#${jobId}</b>: <b>${job.title}</b>`);

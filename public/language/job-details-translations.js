@@ -131,30 +131,9 @@ if (typeof window.addTranslations === 'function') {
         'missing_current_status': { 'ar': 'الوضع الحالي', 'en': 'Current Status' },
         'missing_skills': { 'ar': 'المهارات', 'en': 'Skills' },
         'missing_bio': { 'ar': 'نبذة', 'en': 'Bio' },
-        'external_apply_modal_title': { 'ar': 'وفّر وقتك مع هايرلي', 'en': 'Save Time with Hirly' },
-        'external_apply_modal_desc': { 'ar': 'أنت على وشك التقديم في موقع خارجي. هل تعلم؟ التقديم مباشرة عبر ملفك الشخصي في هايرلي أسرع بكثير ويحفظ جميع طلباتك في مكان واحد.', 'en': "You're about to apply on an external site. Did you know? Applying directly with your Hirly profile is much faster and keeps all your applications in one place." },
-        'benefit_1': { 'ar': 'مشاركة الملف الشخصي بضغطة واحدة', 'en': 'One-click profile sharing' },
-        'benefit_2': { 'ar': 'تتبع حالة طلبك', 'en': 'Track your application status' },
-        'benefit_3': { 'ar': 'سيرة ذاتية احترافية مدعومة بالذكاء الاصطناعي', 'en': 'Professional AI-enhanced CV' },
-        'continue_to_site': { 'ar': 'المتابعة إلى الموقع الخارجي', 'en': 'Continue to External Site' },
-        'redirecting': { 'ar': 'جارٍ التوجيه...', 'en': 'Redirecting...' },
-        'apply_externally': { 'ar': 'تقدم الآن', 'en': 'Apply Now' },
-        'hirly_benefit_title': { 'ar': 'تقدم بأولوية هايرلي', 'en': 'Apply with Hirly Priority' },
-        'hirly_benefit_desc': { 'ar': 'أنت على وشك التقديم خارجياً. لضمان تميزك، تأكد من إكمال ملفك الشخصي على هايرلي. مشاركة رابطك الخاص أو رمز QR يمنحك الأولوية، ويظهرك بشكل أكثر احترافية، ويسهل العملية على أصحاب العمل.', 'en': 'You\'re about to apply externally. To stand out, ensure your Hirly profile is complete. Sharing your unique Hirly link or QR code gives you priority, looks more professional, and makes the process seamless for employers.' },
-        
-        'external_job_modal_title': { 'ar': 'تقديم خارجي عبر هايرلي', 'en': 'External Application via Hirly' },
-        'external_job_modal_desc': { 
-            'ar': 'هذه وظيفة خارجية مقدمة من {company}. يمكنك التقديم مباشرة عبر هايرلي لمشاركة ملفك المهني واحترافيتك مع صاحب العمل بأمان.', 
-            'en': 'This is an external job opportunity from {company}. You can apply directly through Hirly to securely share your professional profile and expertise with the employer.' 
-        },
-        'profile_includes_title': { 'ar': 'يتضمن ملفك الشخصي:', 'en': 'Your profile includes:' },
-        'profile_includes_list': { 'ar': 'السيرة الذاتية · الخبرة · التعليم · المهارات · المعلومات المهنية', 'en': 'CV · Experience · Education · Skills · Professional information' },
-        'share_profile_apply_btn': { 'ar': 'التقديم عبر هايرلي', 'en': 'Apply via Hirly' },
-        'apply_on_source_btn': { 'ar': 'التقديم على {source}', 'en': 'Apply on {source}' },
-        'external_job_agreement_text': { 
-            'ar': 'بالتقديم، أنت توافق على مشاركة ملفك الشخصي المهني الكامل في هايرلي (السيرة الذاتية، الخبرة، المهارات) مع صاحب العمل الخارجي هذا.', 
-            'en': 'By applying, you agree to share your full Hirly professional profile (CV, Experience, Skills) with this external employer.' 
-        },
+        'apply_external_button': { 'ar': 'تقديم', 'en': 'Apply' },
+        'application_details_unavailable': { 'ar': 'تفاصيل التقديم غير متاحة', 'en': 'Application details unavailable' },
+        'opens_external_site': { 'ar': 'يفتح موقعاً خارجياً', 'en': 'Opens an external site' },
 
         'complete_account': { 'ar': 'أكمل حسابك', 'en': 'Complete Your Account' },
         'visit_external_site': { 'ar': 'زيارة الموقع', 'en': 'Visit the Site' },
