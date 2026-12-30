@@ -103,7 +103,7 @@ if (typeof window.addTranslations === 'function') {
         
         // Success Modal
          'job_posted_success_title': { 'ar': 'تم نشر الوظيفة بنجاح!', 'en': 'Job Posted Successfully!' },
-         'job_posted_success_msg': { 'ar': 'وظيفتك الآن مباشرة. ابدأ في مشاركتها للوصول إلى أفضل المواهب.', 'en': 'Your job is now live. Start sharing it to reach the best talent.' },
+         'job_posted_success_msg': { 'ar': 'وظيفتك الآن مباشرة. ابدأ في مشاركتها للوصول إلى أفضل المهنيين.', 'en': 'Your job is now live. Start sharing it to reach the best professionals.' },
          'share_job_link': { 'ar': 'مشاركة رابط الوظيفة', 'en': 'Share Job Link' },
          'link_copied': { 'ar': 'تم النسخ!', 'en': 'Link copied!' },
          'download_qr': { 'ar': 'تحميل رمز QR', 'en': 'Download QR Code' },

@@ -173,6 +173,7 @@ class JobAggregationService {
     async finishRunRecord(runId, result = {}) {
         const finalStatus = ['completed', 'stopped', 'failed', 'error'].includes(result.status) ? result.status : 'completed';
         this.status.lastResult = finalStatus;
+        if (['error','failed'].includes(finalStatus)) void require('./operations').record('collectorRun',true);
         if (!runId) return;
         await this.pool.query(
             `UPDATE aggregation_runs SET status = $1, finished_at = NOW(), jobs_found = $2,

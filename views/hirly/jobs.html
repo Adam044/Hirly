@@ -22,17 +22,22 @@
     <meta property="twitter:description" content="Find your next professional milestone. Explore curated roles and strategic career opportunities on Hirly.">
     <meta property="twitter:image" content="/assets/cta-employer-bg.jpg">
 
+    <link rel="alternate" type="application/rss+xml" title="Hirly jobs" href="/jobs/rss">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
+
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&amp;family=Poppins:wght@300;400;500;600;700;800&amp;display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/styling/main.css">
+    <link rel="stylesheet" href="/styling/public-core.css">
     <link rel="stylesheet" href="/styling/global-rtl.css">
     <link rel="stylesheet" href="/styling/pages/page-jobs.css">
 
     <!-- Language scripts (MUST be loaded first among JS) -->
-    <script src="/language/language.js"></script>
-    <script src="/language/jobs-translations.js"></script>
-    <script src="/language/categories-professions-translations.js"></script>
-    <script src="/language/cities-translations.js"></script>
+    <script src="/language/language.js" defer></script>
+    <script src="/language/jobs-translations.js" defer></script>
+    <script src="/language/categories-professions-translations.js" defer></script>
+    <script src="/language/cities-translations.js" defer></script>
 </head>
 <body>
     <!-- Header will be loaded by components.js -->
@@ -137,13 +142,6 @@
                         </button>
                     </div>
                 </div>
-            </div>
-        </section>
-
-        <!-- Existing Quick Filters Section for Mobile Only -->
-        <section class="quick-filters-section-mobile container">
-            <div class="quick-filters-grid-mobile" id="quickFiltersGridMobile">
-                <!-- Quick Filter Cards will be dynamically loaded here by JS -->
             </div>
         </section>
 
@@ -304,8 +302,8 @@
 
     <div id="footerPlaceholder"></div>
 
-    <script src="/auth.js"></script>
-    <script src="/components.js"></script>
+    <script src="/auth.js" defer></script>
+    <script src="/components.js" defer></script>
     <script src="/script.js" defer></script>
     <script src="/js/jobs.js" defer></script>
 </body>

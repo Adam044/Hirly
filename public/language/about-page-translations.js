@@ -6,8 +6,8 @@ window.addTranslations({
     about_hero_title_1: { 'ar': 'عصر جديد من', 'en': 'A New Era of' },
     about_hero_title_accent: { 'ar': 'الحرية المهنية', 'en': 'Professional Freedom' },
     about_hero_desc: { 
-        'ar': 'بناء سوق عمل بلا حدود للمواهب الفلسطينية لتقود المشهد العالمي بكل ثقة.', 
-        'en': 'Building a borderless marketplace for Palestinian talent to lead the global stage with confidence.' 
+        'ar': 'بناء سوق عمل بلا حدود للمهنيين الفلسطينيين للوصول إلى فرص عالمية.',
+        'en': 'Building a borderless marketplace for Palestinian professionals to lead the global stage with confidence.'
     },
     hirly_team: { 'ar': 'فريق هايرلي', 'en': 'Hirly Team' },
     publish_date: { 'ar': 'يناير 2026', 'en': 'January 2026' },
@@ -15,8 +15,8 @@ window.addTranslations({
 
     mission_title: { 'ar': 'رؤية ولدت من الحاجة', 'en': 'A Vision Born from Necessity' },
     mission_empower_desc: { 
-        'ar': 'بدأنا هايرلي بهدف واحد: خلق مساحة تتيح للمواهب الفلسطينية التألق دون عوائق جغرافية أو إجرائية. في ظل الاقتصاد الرقمي المتنامي، نؤمن بأن الشفافية هي المفتاح لبناء الثقة والنجاح المستدام.', 
-        'en': 'We started Hirly with a single goal: to create a space where Palestinian talent can shine without geographical or procedural barriers. In a growing digital economy, we believe transparency is the key to building trust and sustainable success.' 
+        'ar': 'بدأنا هايرلي بهدف واحد: خلق مساحة تتيح للمهنيين الفلسطينيين التألق دون عوائق جغرافية أو إجرائية. في ظل الاقتصاد الرقمي المتنامي، نؤمن بأن الشفافية هي المفتاح لبناء الثقة والنجاح المستدام.',
+        'en': 'We started Hirly with a single goal: to create a space where Palestinian professionals can shine without geographical or procedural barriers. In a growing digital economy, we believe transparency is the key to building trust and sustainable success.'
     },
     about_quote: {
         'ar': '\"إن تمكين الجيل القادم من المهنيين الفلسطينيين ليس مجرد مهمة؛ بل هو مسؤوليتنا التي نلتزم بها كل يوم.\"',
@@ -55,7 +55,7 @@ window.addTranslations({
         'en': 'Hirly is more than just a platform; we are an integrated community building the future together. Whether you are looking for an opportunity or want to hire the best, we are here for you.' 
     },
     i_am_freelancer: { 'ar': 'انضم كمحترف', 'en': 'Join as a Professional' },
-    i_am_client: { 'ar': 'ابحث عن موهبة', 'en': 'Find Talent' },
+    i_am_client: { 'ar': 'ابحث عن مهنيين', 'en': 'Find Professionals' },
     
     // Footer translations
     platform: { 'ar': 'المنصة', 'en': 'Platform' },

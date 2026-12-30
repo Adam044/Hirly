@@ -11,8 +11,8 @@ if (typeof window.addTranslations === 'function') {
         'individuals_btn_browse': { 'ar': 'تصفح المهنيين الآن', 'en': 'Browse Professionals Now' },
         'individuals_btn_signup': { 'ar': 'إنشاء حساب مجاني', 'en': 'Create a Free Account' },
         'individuals_stat_users': { 'ar': 'مستخدم', 'en': 'Users' },
-        'individuals_stat_specialties': { 'ar': 'تخصص', 'en': 'Specialties' },
-        'individuals_stat_cities': { 'ar': 'مدينة', 'en': 'Cities' },
+        'individuals_stat_specialties': { 'ar': 'تخصص', 'en': 'Professions' },
+        'individuals_stat_companies': { 'ar': 'شركة', 'en': 'Companies' },
         // Intro strip
         'individuals_intro_quote': { 'ar': 'هايرلي أكثر من موقع بحث — هي شبكة مهنية فلسطينية حقيقية تربط أصحاب المشاريع والأفراد بالمحترفين الأكفاء بدون وسطاء.', 'en': 'Hirly is more than a search site — it is a real Palestinian professional network connecting project owners and individuals with capable professionals, without intermediaries.' },
         // Features section

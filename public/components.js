@@ -14,10 +14,17 @@ document.addEventListener('DOMContentLoaded', function() {
     // Page transition: fade-in on enter
     document.body.classList.add('page-enter');
 
-    // Load real-time tracker
-    const tracker = document.createElement('script');
-    tracker.src = '/js/realtime-tracker.js';
-    document.head.appendChild(tracker);
+    // Start optional visitor analytics only after consent and outside private review routes.
+    function startTracker() {
+        if (/^\/(?:admin|(?:employer\/)?(?:applicants|ai)(?:\.html)?(?:\/|$)|pilot\/.)/i.test(location.pathname)) return;
+        if (localStorage.getItem('hirly_cookies_accepted') !== 'true' || document.getElementById('visitorTracker')) return;
+        const tracker = document.createElement('script');
+        tracker.id = 'visitorTracker';
+        tracker.src = '/js/realtime-tracker.js';
+        document.head.appendChild(tracker);
+    }
+    window.addEventListener('hirly:analytics-consent', startTracker);
+    startTracker();
 
     // Create a reusable transition overlay once
     let transitionOverlay = document.getElementById('pageTransitionOverlay');
@@ -628,7 +635,7 @@ async function initializeMobileMenu() {
     const defaultNavItems = [
         { href: '/', icon: 'fas fa-home', langKey: 'homepage_title' },
         { href: '/jobs', icon: 'fas fa-briefcase', langKey: 'jobs' },
-        { href: '/talent', icon: 'fas fa-user-tie', langKey: 'professionals' },
+        { href: '/talent', icon: 'fas fa-user-tie', langKey: 'site_talent' },
         { href: '/for-companies', icon: 'fas fa-building', langKey: 'site_companies' },
         { href: '/pilot', icon: 'fas fa-file-lines', langKey: 'site_pilot' },
         { href: '/about.html', icon: 'fas fa-info-circle', langKey: 'about_us' },

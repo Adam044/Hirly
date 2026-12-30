@@ -25,7 +25,7 @@ async function transaction(pool, fn) {
 
 module.exports = function register(app, pool, isAdmin) {
   const admin = '/admin/pilot', review = '/pilot/:id';
-  app.use([admin, '/pilot'], (req, res, next) => {
+  app.use([admin, review], (req, res, next) => {
     res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
     next();
   });

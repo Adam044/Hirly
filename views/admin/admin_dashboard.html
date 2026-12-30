@@ -245,6 +245,39 @@
                         <!-- Stats will be loaded here -->
                     </div>
 
+                    <section class="saas-card p-6 space-y-4" id="operationsPanel" aria-labelledby="opsTitle">
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 id="opsTitle" class="text-lg font-bold text-gray-900">Operations</h3>
+                            <span class="text-xs text-slate-500">Today · UTC</span>
+                        </div>
+                        <dl hidden class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-5">
+                            <div>
+                                <dt class="text-sm text-slate-500">AI requests</dt>
+                                <dd data-metric="requests" class="text-base font-semibold text-slate-900 tabular-nums"></dd>
+                            </div>
+                            <div>
+                                <dt class="text-sm text-slate-500">Tokens</dt>
+                                <dd data-metric="tokens" class="text-base font-semibold text-slate-900 tabular-nums"></dd>
+                                <dd data-metric="usage" class="text-xs text-slate-500"></dd>
+                            </div>
+                            <div>
+                                <dt class="text-sm text-slate-500">Estimated AI cost</dt>
+                                <dd data-metric="cost" class="text-base font-semibold text-slate-900 tabular-nums"></dd>
+                            </div>
+                            <div>
+                                <dt class="text-sm text-slate-500">Per CV scoring call</dt>
+                                <dd data-metric="candidate" class="text-base font-semibold text-slate-900 tabular-nums"></dd>
+                            </div>
+                            <div>
+                                <dt class="text-sm text-slate-500">DB connections</dt>
+                                <dd data-metric="pool" class="text-base font-semibold text-slate-900 tabular-nums"></dd>
+                                <dd data-metric="waiting" class="text-xs text-slate-500"></dd>
+                            </div>
+                        </dl>
+                        <p role="status" class="text-sm text-slate-600">Loading metrics…</p>
+                        <p class="text-xs text-slate-500">USD estimates use DeepSeek Flash off-peak and peak rates. Per-call costs exclude shared job criteria. Connections show the current app instance.</p>
+                    </section>
+
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         <div class="lg:col-span-2 saas-card p-8">
                             <div class="flex items-center justify-between mb-8">

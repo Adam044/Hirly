@@ -1,3 +1,4 @@
+const { installLiveAccess, refreshAdmin } = require('./adminAccess');
 const socketIo = require('socket.io');
 const logger = require('../utils/logger');
 const axios = require('axios');
@@ -94,31 +95,23 @@ const getVisitStats = async () => {
     try {
         const client = await dbPool.connect();
         try {
-            // First get the timestamp of the first tracking entry
-            const trackingStartRes = await client.query('SELECT MIN(created_at) as start FROM visitor_logs');
-            const trackingStart = trackingStartRes.rows[0].start;
-
-            const [
-                totalVisits,
-                dailyVisits,
-                weeklyVisits,
-                fiveMinVisits,
-                totalUsers,
-                dailyUsers,
-                weeklyUsers,
-                deviceDistribution,
-                topReferrers,
-                hourlyHistory,
-                topLocations
-            ] = await Promise.all([
-                client.query('SELECT COUNT(DISTINCT visitor_id) FROM visitor_logs'),
-                client.query("SELECT COUNT(DISTINCT visitor_id) FROM visitor_logs WHERE created_at > NOW() - INTERVAL '1 day'"),
-                client.query("SELECT COUNT(DISTINCT visitor_id) FROM visitor_logs WHERE created_at > NOW() - INTERVAL '7 days'"),
-                client.query("SELECT COUNT(DISTINCT visitor_id) FROM visitor_logs WHERE created_at > NOW() - INTERVAL '5 minutes'"),
-                // Only count signups since we started tracking visits to keep the total conversion accurate
-                client.query('SELECT COUNT(*) FROM users WHERE created_at >= $1', [trackingStart || now]),
-                client.query("SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '1 day'"),
-                client.query("SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '7 days'"),
+            const [counts, deviceDistribution, topReferrers, hourlyHistory] = await Promise.all([
+                client.query(`
+                    WITH visits AS (
+                        SELECT min(created_at) AS start_at,
+                          count(DISTINCT visitor_id) AS total_v,
+                          count(DISTINCT visitor_id) FILTER (WHERE created_at > now()-interval '1 day') AS daily_v,
+                          count(DISTINCT visitor_id) FILTER (WHERE created_at > now()-interval '7 days') AS weekly_v,
+                          count(DISTINCT visitor_id) FILTER (WHERE created_at > now()-interval '5 minutes') AS active_v
+                        FROM visitor_logs
+                    )
+                    SELECT visits.*, signups.* FROM visits CROSS JOIN LATERAL (
+                        SELECT count(*) FILTER (WHERE created_at >= visits.start_at) AS total_u,
+                          count(*) FILTER (WHERE created_at > now()-interval '1 day') AS daily_u,
+                          count(*) FILTER (WHERE created_at > now()-interval '7 days') AS weekly_u
+                        FROM users
+                    ) signups
+                `),
                 // New: Distribution of devices in the last 7 days
                 client.query("SELECT device_type, COUNT(*) FROM (SELECT DISTINCT ON (visitor_id) visitor_id, device_type FROM visitor_logs WHERE created_at > NOW() - INTERVAL '7 days' ORDER BY visitor_id, created_at DESC) sub GROUP BY device_type"),
                 // New: Top referrers in the last 7 days
@@ -134,27 +127,15 @@ const getVisitStats = async () => {
                             date_trunc('hour', NOW()),
                             interval '1 hour'
                         ) AS hour
-                    LEFT JOIN visitor_logs ON date_trunc('hour', created_at) = hour
+                    LEFT JOIN visitor_logs ON created_at >= hour AND created_at < hour + interval '1 hour'
                     GROUP BY hour
                     ORDER BY hour ASC
                 `),
-                // New: Top Locations (Cities)
-                client.query(`
-                    SELECT ip_address, COUNT(*) as count 
-                    FROM visitor_logs 
-                    WHERE created_at > NOW() - INTERVAL '7 days'
-                    GROUP BY ip_address 
-                    ORDER BY count DESC LIMIT 50
-                `)
             ]);
 
-            const totalV = parseInt(totalVisits.rows[0].count) || 0;
-            const dailyV = parseInt(dailyVisits.rows[0].count) || 0;
-            const weeklyV = parseInt(weeklyVisits.rows[0].count) || 0;
-
-            const totalU = parseInt(totalUsers.rows[0].count) || 0;
-            const dailyU = parseInt(dailyUsers.rows[0].count) || 0;
-            const weeklyU = parseInt(weeklyUsers.rows[0].count) || 0;
+            const row = counts.rows[0];
+            const totalV = Number(row.total_v), dailyV = Number(row.daily_v), weeklyV = Number(row.weekly_v);
+            const totalU = Number(row.total_u), dailyU = Number(row.daily_u), weeklyU = Number(row.weekly_u);
 
             // Helper to calculate rate safely
             const calcRate = (u, v) => {
@@ -167,7 +148,7 @@ const getVisitStats = async () => {
                 total: totalV,
                 daily: dailyV,
                 weekly: weeklyV,
-                fiveMin: parseInt(fiveMinVisits.rows[0].count) || 0,
+                fiveMin: Number(row.active_v),
                 counts: {
                     total: totalU,
                     daily: dailyU,
@@ -222,31 +203,35 @@ const getVisitStats = async () => {
 /**
  * Initializes Socket.io for real-time tracking
  */
-const initRealtime = (server, pool) => {
+const initRealtime = (server, pool, sessions) => {
     dbPool = pool;
-    io = socketIo(server, {
-        cors: {
-            origin: "*",
-            methods: ["GET", "POST"]
-        }
-    });
+    io = socketIo(server, { maxHttpBufferSize: 16384 });
+    installLiveAccess(io, sessions);
 
     io.on('connection', (socket) => {
         // --- Admin Handlers ---
         socket.on('join-admin-live-view', async () => {
-            socket.join('admin-live-view');
+            if (!await refreshAdmin(socket) || !socket.connected) return;
+            await socket.join('admin-live-view');
             const stats = await getVisitStats();
             socket.emit('initial-state', {
                 visitorsCount: activeVisitors.size,
-                visitors: Array.from(activeVisitors.values()),
+                visitors: Array.from(activeVisitors.values(), ({ sockets, ...visitor }) => visitor),
                 stats: stats
             });
         });
 
         // --- Visitor Handlers ---
         socket.on('visitor-presence', async (data) => {
+            if (typeof data?.visitorId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(data.visitorId)) return;
+            if (typeof data.page !== 'string' || !data.page.startsWith('/')) return;
             const visitorId = data.visitorId;
-            const ip = socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
+            if (socketToVisitor.has(socket.id) && socketToVisitor.get(socket.id) !== visitorId) return;
+            data.page = data.page.split(/[?#]/)[0].slice(0,250);
+            data.userAgent = String(socket.handshake.headers['user-agent'] || '').slice(0,500);
+            data.userName = typeof data.userName === 'string' ? data.userName.slice(0,120) : null;
+            data.referrer = typeof data.referrer === 'string' ? data.referrer.slice(0,250) : '';
+            const ip = (socket.handshake.headers['x-forwarded-for'] || socket.handshake.address).split(',').at(-1).trim();
             
             socketToVisitor.set(socket.id, visitorId);
 
@@ -265,13 +250,13 @@ const initRealtime = (server, pool) => {
 
             // If new device or session
             if (!activeVisitors.has(visitorId)) {
-                let location = { city: 'Unknown', country: 'Unknown', lat: 31.9522, lon: 35.2332 };
+                let location = { city: 'Unknown', country: 'Unknown' };
                 
                 const isLocal = ip === '::1' || ip === '127.0.0.1' || ip === '::ffff:127.0.0.1';
                 
-                if (ip && !isLocal) {
+                if (process.env.IP_API_PRO_KEY && !isLocal && require('node:net').isIP(ip)) {
                     try {
-                        const geoRes = await axios.get(`http://ip-api.com/json/${ip}?fields=status,city,country,lat,lon`);
+                        const geoRes = await axios.get(`https://pro.ip-api.com/json/${ip}?fields=status,city,country,lat,lon`, { params: { key: process.env.IP_API_PRO_KEY }, timeout: 2500 });
                         if (geoRes.data.status === 'success') {
                             location = {
                                 city: geoRes.data.city,
@@ -283,11 +268,8 @@ const initRealtime = (server, pool) => {
                     } catch (geoErr) {
                         logger.error(`GeoIP lookup failed: ${geoErr.message}`);
                     }
-                } else if (isLocal) {
-                    location.lat += (Math.random() - 0.5) * 0.1;
-                    location.lon += (Math.random() - 0.5) * 0.1;
-                    location.city = 'Local Testing';
                 }
+                if (!socket.connected) return;
 
                 const visitorData = {
                     id: visitorId,
@@ -346,7 +328,13 @@ const initRealtime = (server, pool) => {
 
     // Periodic full state sync for admins (every 10s for more "live" feel)
     setInterval(async () => {
-        if (io && activeVisitors.size >= 0) {
+        const viewers = io?.sockets.adapter.rooms.get('admin-live-view');
+        if (viewers?.size) {
+            await Promise.all([...viewers].map(async id => {
+                const socket = io.sockets.sockets.get(id);
+                if (socket && !await refreshAdmin(socket)) socket.disconnect(true);
+            }));
+            if (!viewers.size) return;
             const cleanVisitors = Array.from(activeVisitors.values()).map(v => {
                 const { sockets, ...rest } = v;
                 return rest;
@@ -358,7 +346,7 @@ const initRealtime = (server, pool) => {
                 stats: stats
             });
         }
-    }, 10000);
+    }, 10000).unref();
 
     logger.info('Real-time Live View initialized');
 
@@ -381,8 +369,7 @@ const initRealtime = (server, pool) => {
         } catch (err) {
             logger.error(`Database pruning failed: ${err.message}`);
         }
-    }, 24 * 60 * 60 * 1000); // Once a day
-
+    }, 24 * 60 * 60 * 1000).unref(); // Once a day
     return io;
 };
 

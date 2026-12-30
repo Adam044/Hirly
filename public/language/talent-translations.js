@@ -34,7 +34,7 @@ if (typeof window.addTranslations === 'function') {
         'view_profile': { 'ar': 'عرض الملف الشخصي', 'en': 'View Profile' },
         'no_results_found': { 'ar': 'لم يتم العثور على نتائج', 'en': 'No Results Found' },
         'no_talent_matching_criteria': { 'ar': 'لم نتمكن من العثور على أي مهنيين مطابقين لمعاييرك.', 'en': 'We couldn\'t find any professionals matching your criteria.' },
-        'searching': { 'ar': 'جاري البحث عن المهنيين...', 'en': 'Searching talent...' },
+        'searching': { 'ar': 'جاري البحث عن المهنيين...', 'en': 'Searching for professionals...' },
         'quick_services': { 'ar': 'خدمات سريعة', 'en': 'Quick Services' }, // Renamed from one_person_team_jobs
         'select_professions': { 'ar': 'اختر المهن', 'en': 'Select Professions' },
         'professions_selected': { 'ar': 'مهن مختارة', 'en': 'Professions Selected' },
@@ -58,7 +58,7 @@ if (typeof window.addTranslations === 'function') {
         'go_to_my_dashboard': { 'ar': 'اذهب إلى لوحة التحكم الخاصة بي', 'en': 'Go to My Dashboard' },
         'login_as_employer': { 'ar': 'تسجيل الدخول كصاحب عمل', 'en': 'Login as Employer' },
         'freelancer_privacy_title': { 'ar': 'خصوصية المهنيين', 'en': 'Professional Privacy' },
-        'freelancer_privacy_message': { 'ar': 'في هايرلي، نحن نحترم خصوصية جميع المهنيين لدينا. لهذا السبب، لا نسمح للمهنيين الآخرين بمشاهدة ملفك الشخصي أو تفاصيلك. هذا القسم مخصص فقط لأصحاب العمل للعثور على الكفاءات وتوظيفها.', 'en': 'At Hirly, we respect the privacy of all our professionals. For this reason, we don\'t allow other professionals to view your profile or details. This section is strictly for employers to find and hire talent.' },
+        'freelancer_privacy_message': { 'ar': 'في هايرلي، نحن نحترم خصوصية جميع المهنيين لدينا. لهذا السبب، لا نسمح للمهنيين الآخرين بمشاهدة ملفك الشخصي أو تفاصيلك. هذا القسم مخصص فقط لأصحاب العمل للعثور على الكفاءات وتوظيفها.', 'en': 'At Hirly, we respect the privacy of all our professionals. For this reason, we don\'t allow other professionals to view your profile or details. This section is strictly for employers to find and hire professionals.' },
         'verification_required_modal_title': { 'ar': 'التوثيق مطلوب', 'en': 'Verification Required' },
         'talent_verification_required_message': { 'ar': 'لعرض ملفات المهنيين، يجب أن يكون حالة توثيق هوية حساب صاحب العمل الخاص بك "موثق".', 'en': 'To view professional profiles, your employer account\'s ID verification status must be Verified.' },
         'go_to_profile': { 'ar': 'اذهب إلى الملف الشخصي', 'en': 'Go to Profile' },

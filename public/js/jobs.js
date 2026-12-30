@@ -28,7 +28,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Quick filter elements
     let quickFiltersGridDesktop = document.getElementById('quickFiltersGridDesktop');
-    let quickFiltersGridMobile = document.getElementById('quickFiltersGridMobile');
     const advancedCategoryCheckboxes = document.getElementById('advancedCategoryCheckboxes'); // This is for the mobile modal's category checkboxes
 
     // Mobile filter modal elements
@@ -382,11 +381,6 @@ document.addEventListener('DOMContentLoaded', function() {
             quickFiltersGridDesktop = oldQuickFiltersGridDesktop.cloneNode(false);
             oldQuickFiltersGridDesktop.parentNode.replaceChild(quickFiltersGridDesktop, oldQuickFiltersGridDesktop);
         }
-        if (quickFiltersGridMobile) {
-            const oldQuickFiltersGridMobile = quickFiltersGridMobile;
-            quickFiltersGridMobile = oldQuickFiltersGridMobile.cloneNode(false);
-            oldQuickFiltersGridMobile.parentNode.replaceChild(quickFiltersGridMobile, oldQuickFiltersGridMobile);
-        }
 
 
         let categoriesWithCounts = ALL_JOB_CATEGORIES.map(categoryNameEn => {
@@ -424,27 +418,6 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
 
-        if (quickFiltersGridMobile) {
-            categoriesWithCounts.forEach(({ nameEn, data, count }) => { // Use the already sorted categoriesWithCounts
-                const iconHtml = data && data.icon ? `<i class="${data.icon}"></i> ` : '';
-                const translatedCategoryName = data ? (data.name[lang] || data.name.en) : nameEn;
-
-                const button = document.createElement('button');
-                button.className = 'quick-filter-card';
-                button.dataset.category = nameEn;
-                button.innerHTML = `
-                    ${iconHtml}
-                    <span>${translatedCategoryName}</span>
-                    <span class="category-count">${count}</span>
-                `;
-
-                if (selectedCategories.includes(nameEn)) {
-                    button.classList.add('active');
-                }
-
-                quickFiltersGridMobile.appendChild(button);
-            });
-        }
 
         const handleQuickFilterClick = (event) => {
             const clickedCard = event.target.closest('.quick-filter-card');
@@ -472,9 +445,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (quickFiltersGridDesktop) {
             quickFiltersGridDesktop.addEventListener('click', handleQuickFilterClick);
         }
-        if (quickFiltersGridMobile) {
-            quickFiltersGridMobile.addEventListener('click', handleQuickFilterClick);
-        }
     }
 
     // NEW: Sync checkboxes with selectedCategories
@@ -496,7 +466,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateQuickFilterUI() {
-        // Update desktop quick filters
+        // Update shared quick filters
         const desktopButtons = quickFiltersGridDesktop ? quickFiltersGridDesktop.querySelectorAll('.quick-filter-card') : [];
         desktopButtons.forEach(btn => {
             if (selectedCategories.includes(btn.dataset.category)) {
@@ -506,15 +476,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        // Update mobile quick filters
-        const mobileButtons = quickFiltersGridMobile ? quickFiltersGridMobile.querySelectorAll('.quick-filter-card') : [];
-        mobileButtons.forEach(btn => {
-            if (selectedCategories.includes(btn.dataset.category)) {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
-        });
 
         // Sync advanced category checkboxes with selectedCategories
         if (advancedCategoryCheckboxes) {

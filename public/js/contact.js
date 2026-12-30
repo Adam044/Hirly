@@ -1,6 +1,11 @@
 // Contact page JavaScript
 document.addEventListener('DOMContentLoaded', function() {
     if (new URLSearchParams(location.search).get('topic') === 'pilot') {
+        for (const [tag,key] of [['h1','contact_pilot_title'],['p','contact_pilot_subtitle']]) {
+            const element = document.querySelector('.section-title ' + tag);
+            element.dataset.langKey = key;
+            element.textContent = window.translations[key][window.currentLanguage || 'ar'];
+        }
         document.getElementById('subject').value = window.currentLanguage === 'ar'
             ? 'طلب عرض توضيحي لهايرلي بايلوت' : 'Hirly Pilot demo request';
     }
