@@ -4,7 +4,7 @@
 import { getProfessionals, bulkVerifyProfessionals } from '../core/api.js';
 import { state } from '../core/state.js';
 import { createLoadingSpinner, getStatusBadgeClass } from '../core/utils.js';
-import { showToast } from '../components/UI.js';
+import { showToast, showConfirmationModal } from '../components/UI.js';
 
 export const initProfessionals = () => {
     document.addEventListener('sectionLoaded', (e) => {
@@ -86,7 +86,9 @@ const handleTableActions = async (e) => {
                         body: JSON.stringify({ userId: id })
                     });
                     const data = await response.json();
-                    if (data.success) {
+                    if (response.ok && data.success) {
+                        state.selectedFreelancers.delete(id);
+                        updateBulkActionsUI();
                         showToast('Professional deleted', 'success');
                         loadProfessionalsData();
                     } else {

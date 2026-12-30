@@ -909,13 +909,11 @@ document.addEventListener('footerLoaded', () => {
 
 window.addTranslations({
     site_jobs: {en:'Find jobs', ar:'ابحث عن وظيفة'},
-    site_talent: {en:'Find talent', ar:'ابحث عن محترفين'},
+    site_talent: {en:'Find professionals', ar:'ابحث عن مهنيين'},
     site_companies: {en:'For companies', ar:'للشركات'},
     site_pilot: {en:'Hirly Pilot', ar:'هايرلي بايلوت'},
     site_login: {en:'Sign in', ar:'تسجيل الدخول'},
     site_start: {en:'Get started', ar:'إنشاء حساب'},
     site_dashboard: {en:'Dashboard', ar:'لوحة التحكم'},
-    site_pilot_title: {en:'Already have the CVs?', ar:'السير الذاتية جاهزة عندك؟'},
-    site_pilot_text: {en:'Compare candidates against one job description and share a private shortlist with your team.', ar:'قارن المرشحين وفق وصف وظيفي واحد وشارك القائمة المختصرة مع فريقك عبر رابط خاص.'},
     site_pilot_link: {en:'Explore Hirly Pilot',ar:'اكتشف هايرلي بايلوت'}
 });

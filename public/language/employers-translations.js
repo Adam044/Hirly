@@ -12,7 +12,7 @@ window.addTranslations({
         ar: 'من الإصلاحات المنزلية السريعة إلى بناء فرق الشركات. تواصل مع أكثر من 250 مهنة وآلاف الخبراء الموثقين في نظام بيئي موحد.' 
     },
     btn_start_free: { en: 'Start Hiring Free', ar: 'ابدأ التوظيف مجاناً' },
-    btn_view_pilot: { en: 'See Pilot AI', ar: 'شاهد الذكاء الاصطناعي' },
+    btn_view_pilot: {"en":"Explore Hirly Pilot","ar":"اكتشف هايرلي بايلوت"},
 
     // SCROLLING WORDS
     word_engineers: { en: 'Engineers', ar: 'مهندسين' },
@@ -65,16 +65,16 @@ window.addTranslations({
     // HIRLY PILOT
     not_only_that: { en: 'Not Only That!', ar: 'ليس هذا فحسب!' },
     meet_pilot: { en: 'Meet', ar: 'تعرف على' },
-    pilot_desc: { en: "Recently dropped. One of the world's most advanced AI recruiting systems.", ar: 'تم إطلاقه حديثاً. أحد أكثر أنظمة التوظيف بالذكاء الاصطناعي تطوراً في العالم.' },
+    pilot_desc: {"en":"Set the criteria for a role, review applications and run first interviews with your AI hiring assistant.","ar":"حدّد معايير الوظيفة وراجع الطلبات وأجرِ مقابلات أولية مع مساعدك في التوظيف بالذكاء الاصطناعي."},
     
     feat_deep_analysis: { en: 'Deep Analysis', ar: 'تحليل عميق' },
-    feat_deep_analysis_desc: { en: 'Analyzes hundreds of CVs and complete profiles in minutes, not just keywords.', ar: 'يحلل مئات السير الذاتية والملفات الشخصية الكاملة في دقائق، وليس مجرد كلمات مفتاحية.' },
+    feat_deep_analysis_desc: {"en":"Check CVs and professional profiles against the requirements you set.","ar":"قارن السير الذاتية والملفات المهنية بمتطلبات الوظيفة التي حدّدتها."},
     
     feat_smart_verdicts: { en: 'Smart Verdicts', ar: 'أحكام ذكية' },
     feat_smart_verdicts_desc: { en: 'Provides matching scores and detailed verdicts for every candidate.', ar: 'يوفر درجات تطابق وأحكام مفصلة لكل مرشح.' },
     
     feat_ai_interviews: { en: 'AI Interviews', ar: 'مقابلات ذكية' },
-    feat_ai_interviews_desc: { en: 'Unsure? Pilot autonomously conducts voice interviews to verify skills.', ar: 'غير متأكد؟ يقوم Pilot بإجراء مقابلات صوتية بشكل مستقل للتحقق من المهارات.' },
+    feat_ai_interviews_desc: {"en":"Invite candidates to an interview and review their answers alongside the report.","ar":"ادعُ المرشحين للمقابلة وراجع إجاباتهم مع تقرير المقابلة."},
     
     feat_exportable_reports: { en: 'Exportable Reports', ar: 'تقارير قابلة للتصدير' },
     feat_exportable_reports_desc: { en: 'Get deep, shareable PDF reports for your entire hiring team.', ar: 'احصل على تقارير PDF مفصلة وقابلة للمشاركة لفريق التوظيف بأكمله.' },
@@ -165,7 +165,7 @@ window.addTranslations({
 
     // AI DEMO
     ai_section_title: { en: 'See the Magic in Action', ar: 'شاهد قدرات الذكاء الاصطناعي' },
-    ai_pilot_version: { en: 'Hirly Pilot v1.0', ar: 'Hirly Pilot v1.0' },
+    ai_pilot_version: {"en":"Hirly Pilot","ar":"هايرلي بايلوت"},
     ai_job_context: { en: '1. Job Context', ar: '1. سياق الوظيفة' },
     ai_candidate_pool: { en: '2. Candidate Pool', ar: '2. مجموعة المرشحين' },
     ai_applicants: { en: 'Applicants', ar: 'المتقدمين' },
