@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hirly Pilot | CV review for hiring teams</title>
-  <meta name="description" content="Review applicants against your job requirements. Compare CV evidence, explore interview questions and request a private batch review with Hirly Pilot.">
-  <meta property="og:image" content="/assets/cta-employer-bg.jpg">
+  <title>Hirly Pilot | AI recruiting assistant for hiring teams</title>
+  <meta name="description" content="Set hiring criteria, review applications and run first interviews with Hirly Pilot. Explore a sample candidate assessment and interview report.">
+  <meta property="og:image" content="/assets/cta-employer-bg-1600.webp">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&amp;family=Poppins:wght@300;400;500;600;700;800&amp;display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/styling/public-core.css">
-  <link rel="stylesheet" href="/styling/pages/pilot-product.css">
+  <link rel="stylesheet" href="/styling/pages/pilot-product.css?v=2">
   <script defer src="/language/language.js"></script>
-  <script defer src="/js/pilot-product.js"></script>
+  <script defer src="/js/pilot-product.js?v=2"></script>
   <script defer src="/auth.js"></script>
   <script defer src="/components.js"></script>
 </head>
@@ -22,46 +22,70 @@
 <main class="pilot-product">
   <section class="pp-hero">
     <div class="pp-copy">
-      <strong  data-lang-key="pilot_name">هايرلي بايلوت</strong>
-      <h1  data-lang-key="pilot_heading">قارن السير الذاتية بمتطلبات الوظيفة.</h1>
-      <p  data-lang-key="pilot_intro">تستقبل الطلبات على هايرلي؟ راجعها في مكان واحد. وإذا كانت لديك سير ذاتية جاهزة، نجهّز لفريقك مساحة مراجعة خاصة.</p>
+      <strong data-lang-key="pilot_name">هايرلي بايلوت</strong>
+      <h1 data-lang-key="pilot_heading">اعرف من تقابل وماذا تسأل.</h1>
+      <p data-lang-key="pilot_intro">هايرلي بايلوت مساعدك في التوظيف بالذكاء الاصطناعي. حدّد معايير الوظيفة، وراجع مدى توافق كل متقدّم معها، وأجرِ مقابلات أولية بأسئلة مبنية على خبراته.</p>
       <div class="pp-links"><a href="/contact?topic=pilot" data-lang-key="pilot_demo">اطلب عرضاً توضيحياً</a><a href="/signup?type=employer" data-lang-key="pilot_post">انشر وظيفة</a></div>
     </div>
-    <div class="pp-example">
-      <small  data-lang-key="pilot_example">مثال تفاعلي · مرشحون افتراضيون</small>
-      <h2  data-lang-key="pilot_job">مصمم منتجات</h2>
-      <p  data-lang-key="pilot_brief">المطلوب تصميم تطبيقات الجوّال وأبحاث المستخدمين وواجهات عربية.</p>
-      <p class="pp-hint" data-lang-key="pilot_select">اختر مرشحاً لعرض التقييم.</p>
+    <div class="pp-example" id="example">
+      <small data-lang-key="pilot_example">مثال تفاعلي · مرشحون افتراضيون</small>
+      <h2 data-lang-key="pilot_job">مصمم منتجات</h2>
+      <p data-lang-key="pilot_brief">المطلوب تصميم تطبيقات الجوّال وأبحاث المستخدمين وواجهات عربية.</p>
+      <p class="pp-hint" data-lang-key="pilot_select">اختر مرشحاً لاستكشاف درجة المطابقة.</p>
       <div class="pp-list">
-        <button type="button" aria-pressed="true" aria-controls="sample-0"><span  data-lang-key="pilot_n0">لينا سامي</span><bdi>92%</bdi></button>
-        <button type="button" aria-pressed="false" aria-controls="sample-1"><span  data-lang-key="pilot_n1">عمر عادل</span><bdi>76%</bdi></button>
-        <button type="button" aria-pressed="false" aria-controls="sample-2"><span  data-lang-key="pilot_n2">رنا نبيل</span><bdi>61%</bdi></button>
+        <button type="button" aria-pressed="true" aria-controls="sample-0"><span data-lang-key="pilot_n0">لينا سامي</span><bdi>92%</bdi></button>
+        <button type="button" aria-pressed="false" aria-controls="sample-1"><span data-lang-key="pilot_n1">عمر عادل</span><bdi>76%</bdi></button>
+        <button type="button" aria-pressed="false" aria-controls="sample-2"><span data-lang-key="pilot_n2">رنا نبيل</span><bdi>61%</bdi></button>
       </div>
       <div aria-live="polite">
         <article id="sample-0" >
-          <strong  data-lang-key="pilot_evidence">من السيرة الذاتية</strong><p  data-lang-key="pilot_e0">قادت اختبارات الاستخدام لتطبيق مصرفي باللغتين وصممت نظام واجهاته من اليمين إلى اليسار.</p>
-          <strong  data-lang-key="pilot_question">سؤال مقترح للمقابلة</strong><p  data-lang-key="pilot_q0">ما النتيجة التي غيّرت خطوات الدفع في النسخة العربية؟</p>
+          <strong data-lang-key="pilot_evidence">ما يظهر في الطلب</strong><p data-lang-key="pilot_e0">قادت اختبارات الاستخدام لتطبيق مصرفي باللغتين وصممت نظام واجهاته من اليمين إلى اليسار.</p>
+          <strong data-lang-key="pilot_question">سؤال للمقابلة</strong><p data-lang-key="pilot_q0">ما النتيجة التي غيّرت خطوات الدفع في النسخة العربية؟</p>
+          <details>
+            <summary data-lang-key="pilot_answer">مثال من إجابة المرشح</summary>
+            <p data-lang-key="pilot_a0">«لم ينتبه المستخدمون لخطوة التأكيد بالعربية. غيّرنا مكان الزر وجرّبنا التعديل مع خمسة مستخدمين.»</p>
+            <strong data-lang-key="pilot_report">مقتطف من تقرير المقابلة</strong><p data-lang-key="pilot_r0">شرحت لينا تعديلاً محدداً وكيف اختبرته. اسألها عن أثره على نسبة إتمام العملية.</p>
+          </details>
         </article>
         <article id="sample-1" hidden>
-          <strong  data-lang-key="pilot_evidence">من السيرة الذاتية</strong><p  data-lang-key="pilot_e1">صمم شاشات الدفع لتطبيقين على أندرويد. لم يذكر أساليب البحث المستخدمة.</p>
-          <strong  data-lang-key="pilot_question">سؤال مقترح للمقابلة</strong><p  data-lang-key="pilot_q1">كيف اختبرت التصميم مع العملاء؟</p>
+          <strong data-lang-key="pilot_evidence">ما يظهر في الطلب</strong><p data-lang-key="pilot_e1">صمم شاشات الدفع لتطبيقين على أندرويد. لم يذكر أساليب البحث المستخدمة.</p>
+          <strong data-lang-key="pilot_question">سؤال للمقابلة</strong><p data-lang-key="pilot_q1">كيف اختبرت التصميم مع العملاء؟</p>
+          <details>
+            <summary data-lang-key="pilot_answer">مثال من إجابة المرشح</summary>
+            <p data-lang-key="pilot_a1">«راجعتُ مع محلل البيانات مواضع تخلّي العملاء عن الشراء. وتولّى فريق الأبحاث اختبارات المستخدمين.»</p>
+            <strong data-lang-key="pilot_report">مقتطف من تقرير المقابلة</strong><p data-lang-key="pilot_r1">استخدم عمر بيانات المنتج. لا تزال خبرته في قيادة أبحاث المستخدمين بحاجة إلى توضيح.</p>
+          </details>
         </article>
         <article id="sample-2" hidden>
-          <strong  data-lang-key="pilot_evidence">من السيرة الذاتية</strong><p  data-lang-key="pilot_e2">أجرت مقابلات ودراسات استخدام لمنتجات الويب. خبرتها في تصميم تطبيقات الجوّال غير واضحة.</p>
-          <strong  data-lang-key="pilot_question">سؤال مقترح للمقابلة</strong><p  data-lang-key="pilot_q2">هل يمكنك شرح نموذج أولي لتطبيق جوّال؟</p>
+          <strong data-lang-key="pilot_evidence">ما يظهر في الطلب</strong><p data-lang-key="pilot_e2">أجرت مقابلات ودراسات استخدام لمنتجات الويب. خبرتها في تصميم تطبيقات الجوّال غير واضحة.</p>
+          <strong data-lang-key="pilot_question">سؤال للمقابلة</strong><p data-lang-key="pilot_q2">هل يمكنك شرح نموذج أولي لتطبيق جوّال؟</p>
+          <details>
+            <summary data-lang-key="pilot_answer">مثال من إجابة المرشح</summary>
+            <p data-lang-key="pilot_a2">«اختبرت نموذجاً لتطبيق حجز مواعيد. أطلقنا نسخة الويب فقط، لذلك لم أدرجه في معرض أعمالي.»</p>
+            <strong data-lang-key="pilot_report">مقتطف من تقرير المقابلة</strong><p data-lang-key="pilot_r2">لدى رنا خبرة في اختبار تطبيقات الجوّال لا تظهر في معرض أعمالها. اطلب الاطلاع على النموذج.</p>
+          </details>
         </article>
       </div>
     </div>
   </section>
   <section class="pp-info">
-    <h2  data-lang-key="pilot_process">طريقتان لبدء المراجعة</h2>
-    <div class="pp-columns">
-      <article><h3  data-lang-key="pilot_listed">طلبات التوظيف على هايرلي</h3><p  data-lang-key="pilot_listedBody">انشر وظيفة ثم افتح بايلوت من قائمة المتقدمين. راجع نقاط القوة والمهارات الناقصة وأسئلة المقابلة بجانب السيرة الأصلية.</p><a href="/signup?type=employer" data-lang-key="pilot_post">انشر وظيفة</a></article>
-      <article><h3  data-lang-key="pilot_bulk">سير ذاتية جمعتها مسبقاً</h3><p  data-lang-key="pilot_bulkBody">أخبرنا عن الوظيفة وعدد المتقدمين. ننسّق معك استلام ملفات PDF أو DOCX ونجهّز رابط مراجعة محمياً بكلمة مرور. لا يحتاج المرشحون إلى حسابات.</p><a href="/contact?topic=pilot" data-lang-key="pilot_demo">اطلب عرضاً توضيحياً</a></article>
+    <h2 data-lang-key="pilot_process">من وصف الوظيفة إلى تقرير المقابلة</h2>
+    <p data-lang-key="pilot_start">انشر وظيفة على هايرلي وافتح بايلوت من صفحة المتقدّمين. ابدأ بالتحليل السريع أو خصّص المراجعة حسب الوظيفة.</p>
+    <ol class="pp-steps">
+      <li><h3 data-lang-key="pilot_s1">حدّد ما يهمّك</h3><p data-lang-key="pilot_d1">يستخرج بايلوت المتطلبات من وصف الوظيفة. راجعها وأضف تعليماتك وحدّد وزن السيرة الذاتية والملف المهني في التقييم.</p></li>
+      <li><h3 data-lang-key="pilot_s2">افهم ما وراء الدرجة</h3><p data-lang-key="pilot_d2">حلّل جميع الطلبات أو اختر بعضها. صفِّ النتائج وراجع نقاط القوة والمهارات الناقصة وتحقّق من السيرة الأصلية. يمكنك تنزيل تقرير المرشح بصيغة PDF لفريقك.</p></li>
+      <li><h3 data-lang-key="pilot_s3">أجرِ مقابلة أولية</h3><p data-lang-key="pilot_d3">اختر من تدعو للمقابلة وحدّد اللغة والمدة والموعد النهائي وما تريد من بايلوت استكشافه. يُجري بايلوت المقابلة ويطرح أسئلة متابعة بناءً على الإجابات.</p></li>
+      <li><h3 data-lang-key="pilot_s4">راجع ما أضافته المقابلة</h3><p data-lang-key="pilot_d4">اقرأ نص المقابلة وملخّصها والملاحظات والتقييم المحدّث. قارنه بالمراجعة الأولى ليقرّر فريقك من ينتقل للخطوة التالية.</p></li>
+    </ol>
+    <h2 data-lang-key="pilot_faq">أسئلة حول بايلوت</h2>
+    <details><summary data-lang-key="pilot_method">ما معنى درجة المطابقة؟</summary><p data-lang-key="pilot_methodBody">تقدّر الدرجة مدى توافق المعلومات المتاحة مع الوظيفة. قد تنخفض إذا لم يذكر المرشح خبرة يمتلكها. راجع المصدر واستوضح التفاصيل في المقابلة.</p></details>
+    <details><summary data-lang-key="pilot_decision">هل يتخذ بايلوت قرارات التوظيف؟</summary><p data-lang-key="pilot_decisionBody">يختار فريقك من يضعه في القائمة المختصرة ومن يدعوه للمقابلة ومن يوظّفه. يقدّم بايلوت تقييماً وأسئلة تساعدك على التحقّق منه.</p></details>
+    <details><summary data-lang-key="pilot_privacy">كيف تُعالج معلومات المتقدّمين؟</summary><p data-lang-key="pilot_privacyBody">ترسل هايرلي معلومات الطلب ذات الصلة ومتطلبات الوظيفة إلى DeepSeek للتحليل بالذكاء الاصطناعي. وتُستخدم إجابات المقابلة أيضاً لإعداد التقارير. راجع سياسة الخصوصية قبل البدء.</p><a href="/privacy" data-lang-key="pilot_policy">سياسة الخصوصية</a></details>
+    <div class="pp-closing">
+      <h2 data-lang-key="pilot_closing">جرّب بايلوت مع فريق التوظيف</h2>
+      <p data-lang-key="pilot_note">يرجى عدم إرسال السير الذاتية أو بيانات المرشحين عبر نموذج التواصل.</p>
+      <div class="pp-links"><a href="/contact?topic=pilot" data-lang-key="pilot_demo">اطلب عرضاً توضيحياً</a><a href="/for-companies" data-lang-key="pilot_companies">استكشف هايرلي للشركات</a></div>
     </div>
-    <details><summary  data-lang-key="pilot_method">كيف تُحسب درجة المطابقة؟</summary><p  data-lang-key="pilot_methodBody">يستخرج بايلوت معايير موزونة من وصف الوظيفة ويبحث عن أدلة في السيرة الذاتية. تعكس الدرجة المعلومات المتاحة، وقد تفوتها خبرات غير موثقة. راجع المستندات الأصلية واتخذ قرار التوظيف مع فريقك.</p></details>
-    <details><summary  data-lang-key="pilot_privacy">من يستطيع الاطلاع على الملفات المستوردة؟</summary><p  data-lang-key="pilot_privacyBody">تعالج هايرلي الملفات وترسل النص المستخرج ومتطلبات الوظيفة إلى DeepSeek للتحليل. يستطيع كل من لديه رابط مراجعة فعّال وكلمة المرور الاطلاع على النتائج وتنزيل الملفات. شارك كلمة المرور بشكل منفصل وتواصل معنا لترتيب الحذف.</p><a href="/privacy" data-lang-key="pilot_policy">سياسة الخصوصية</a></details>
-    <div class="pp-closing"><h2  data-lang-key="pilot_closing">تريد تجربة بايلوت مع فريقك؟</h2><p  data-lang-key="pilot_note">يرجى عدم إرسال السير الذاتية أو بيانات المرشحين عبر نموذج التواصل.</p><div class="pp-links"><a href="/contact?topic=pilot" data-lang-key="pilot_demo">اطلب عرضاً توضيحياً</a></div></div>
   </section>
 </main>
 <div id="footerPlaceholder"></div>

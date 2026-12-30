@@ -1412,8 +1412,23 @@ module.exports = function registerAdminRoutes(app, pool, {
       client = await pool.connect();
       await client.query('BEGIN');
       
-      // Delete from all potential related tables first due to FK constraints
-      // (The DB might have CASCADE, but let's be safe)
+      // Profile references use profile IDs, while education and preferences use users.id.
+      // Remove owned records before their parents without disabling foreign keys.
+      await client.query(`
+        WITH removed_services AS (
+          DELETE FROM services s USING professionals p
+          WHERE s.professional_id = p.id AND p.user_id = $1
+        ), removed_views AS (
+          DELETE FROM profile_views
+          WHERE professional_id IN (SELECT id FROM professionals WHERE user_id = $1)
+             OR viewer_id IN (SELECT id FROM employers WHERE user_id = $1)
+        ), removed_preferences AS (
+          DELETE FROM email_preferences WHERE user_id = $1
+        ), removed_notifications AS (
+          DELETE FROM email_notifications WHERE user_id = $1
+        )
+        DELETE FROM education WHERE user_id = $1
+      `, [userId]);
       await client.query('DELETE FROM professionals WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM employers WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM applications WHERE professional_id = $1', [userId]);
@@ -1433,6 +1448,13 @@ module.exports = function registerAdminRoutes(app, pool, {
       res.json({ success: true, message: 'User and all related data deleted successfully.' });
     } catch (error) {
       if (client) await client.query('ROLLBACK');
+      if (error.code === '23503') {
+        logger.warn('User deletion blocked by a related record', { constraint: error.constraint });
+        return res.status(409).json({
+          success: false,
+          error: 'This account still has linked records. No changes were made.'
+        });
+      }
       logger.error('Error deleting user:', error);
       res.status(500).json({ success: false, error: 'Failed to delete user.' });
     } finally {

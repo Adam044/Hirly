@@ -1064,7 +1064,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (type === 'not_logged_in') {
             accessDeniedTitle.textContent = t['employer_access_required']?.[currentLanguage] || 'Employer Access Required';
-            accessDeniedMessage.textContent = t['employer_access_message_unauthenticated']?.[currentLanguage] || 'This section is for employers to find talent. Please log in or sign up to continue.';
+            accessDeniedMessage.textContent = t['employer_access_message_unauthenticated']?.[currentLanguage] || 'This section is for employers to find professionals. Please log in or sign up to continue.';
 
             const loginBtn = document.createElement('a');
             loginBtn.href = '/login.html';
@@ -1324,7 +1324,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 talentGrid.innerHTML = `
                     <div class="col-span-full py-20 flex flex-col items-center justify-center text-slate-400">
                         <div class="w-12 h-12 border-4 border-slate-200 border-t-hirly-500 rounded-full animate-spin mb-4"></div>
-                        <p class="font-medium animate-pulse">${translations['searching']?.[currentLanguage] || 'Searching talent...'}</p>
+                        <p class="font-medium animate-pulse">${translations['searching']?.[currentLanguage] || 'Searching for professionals...'}</p>
                     </div>
                 `;
             }

@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const { createHash } = require('node:crypto');
 const logger = require('../utils/logger');
 
 module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessional, isEmployer, isEmployerOrDirectAccess, isEmployerVerified, isAdmin, pool }) {
@@ -53,7 +54,16 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
   /**
    * Inject Global SEO Tags (Canonical, Hreflang)
    */
+  // Keep navigation and translations in sync across pages, even with cached scripts.
+  const navigationScripts = new Map(['language/language.js', 'components.js'].map(file => {
+    const contents = fs.readFileSync(path.join(ROOT_DIR, 'public', file));
+    const version = createHash('sha256').update(contents).digest('hex').slice(0, 12);
+    return ['/' + file, '/' + file + '?v=' + version];
+  }));
+
   function injectGlobalSEO(html, req) {
+    html = html.replace(/src="(\/(?:language\/language|components)\.js)"/g,
+      (_, file) => 'src="' + navigationScripts.get(file) + '"');
     const currentUrl = canonicalUrl(req.path);
     html = html.replace(/(<meta (?:property|name)="(?:og|twitter):url" content=")[^"]*"/g, (_,tag)=>tag+currentUrl+'"')
       .replace(/(<meta (?:property|name)="(?:og|twitter):image" content=")\/assets\//g, '$1'+publicOrigin()+'/assets/');
@@ -103,14 +113,14 @@ module.exports = function registerPagesRoutes(app, { isAuthenticated, isProfessi
       if (page === 'index') {
         html = html
           .replace(/{{PAGE_TITLE}}/g, 'Hirly | The Professional Career Network for Palestine')
-          .replace(/{{PAGE_DESCRIPTION}}/g, 'Hirly is the elite career network connecting Palestinian talent with global opportunities. Discover jobs, hire professionals, and grow your career.');
+          .replace(/{{PAGE_DESCRIPTION}}/g, 'Hirly is the elite career network connecting Palestinian professionals with global opportunities. Discover jobs, hire professionals, and grow your career.');
       } else if (page === 'jobs') {
         html = html
           .replace(/{{PAGE_TITLE}}/g, 'Explore Jobs | Hirly')
           .replace(/{{PAGE_DESCRIPTION}}/g, 'Find your next career move. Browse thousands of jobs in Palestine and remote roles worldwide on Hirly.');
       } else if (page === 'talent') {
         html = html
-          .replace(/{{PAGE_TITLE}}/g, 'Hire Top Talent | Hirly')
+          .replace(/{{PAGE_TITLE}}/g, 'Find professionals | Hirly')
           .replace(/{{PAGE_DESCRIPTION}}/g, 'Discover elite Palestinian professionals. Filter by skills, experience, and location to find your next great hire.');
       }
 

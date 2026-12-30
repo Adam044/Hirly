@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             case 'not_logged_in':
                 modalIcon.classList.add('fas', 'fa-lock', 'text-gray-400');
                 modalTitle.textContent = getTranslatedText('employer_access_required', 'Employer Access Required');
-                modalMessage.textContent = getTranslatedText('employer_access_message_unauthenticated', 'This section is for employers to find talent. Please log in or sign up to continue.');
+                modalMessage.textContent = getTranslatedText('employer_access_message_unauthenticated', 'This section is for employers to find professionals. Please log in or sign up to continue.');
 
                 const loginBtn = document.createElement('a');
                 loginBtn.href = '/login.html';

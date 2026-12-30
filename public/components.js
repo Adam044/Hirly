@@ -635,7 +635,7 @@ async function initializeMobileMenu() {
     const defaultNavItems = [
         { href: '/', icon: 'fas fa-home', langKey: 'homepage_title' },
         { href: '/jobs', icon: 'fas fa-briefcase', langKey: 'jobs' },
-        { href: '/talent', icon: 'fas fa-user-tie', langKey: 'professionals' },
+        { href: '/talent', icon: 'fas fa-user-tie', langKey: 'site_talent' },
         { href: '/for-companies', icon: 'fas fa-building', langKey: 'site_companies' },
         { href: '/pilot', icon: 'fas fa-file-lines', langKey: 'site_pilot' },
         { href: '/about.html', icon: 'fas fa-info-circle', langKey: 'about_us' },

@@ -6,7 +6,9 @@
 if (typeof window.addTranslations === 'function') {
     window.addTranslations({
         'contact_hirly_title': { 'ar': 'تواصل مع هايرلي', 'en': 'Contact Hirly' },
-        'contact_hirly_subtitle': { 'ar': 'نحن متحمسون للاستماع إليك! أرسل لنا رسالة وسنرد عليك في أقرب وقت ممكن.', 'en': 'We\'d love to hear from you! Send us a message and we\'ll respond as soon as possible.' },
+        'contact_hirly_subtitle': { 'ar': 'أخبرنا بما تحتاجه وسنردّ عليك عبر البريد الإلكتروني.', 'en': 'Tell us what you need and we’ll reply by email.' },
+        'contact_pilot_title': { 'ar': 'اطلب عرضاً لهايرلي بايلوت', 'en': 'Request a Hirly Pilot demo' },
+        'contact_pilot_subtitle': { 'ar': 'ما الوظيفة التي توظّف لها؟ أخبرنا بما تودّ تجربته دون مشاركة أي بيانات للمرشحين.', 'en': 'Tell us about the role and what you’d like to try. Please leave out applicant details.' },
         'send_us_message': { 'ar': 'أرسل لنا رسالة', 'en': 'Send Us a Message' },
         'your_name': { 'ar': 'اسمك', 'en': 'Your Name' },
         'email_address': { 'ar': 'عنوان البريد الإلكتروني', 'en': 'Email Address' },

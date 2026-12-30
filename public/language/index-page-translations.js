@@ -63,12 +63,12 @@ if (typeof window.addTranslations === 'function') {
 
         // New keys for Featured Companies
         'discover_companies_title': { 'ar': 'الشركاء المميزون', 'en': 'Featured Partners' },
-        'discover_companies_subtitle': { 'ar': 'شركات وثقت بنا وتوظف أفضل المواهب.', 'en': 'Companies that trust us and hire top talent.' },
+        'discover_companies_subtitle': { 'ar': 'شركات وثقت بنا وتوظف أفضل المهنيين.', 'en': 'Companies that trust us and hire top professionals.' },
         'view_all_companies': { 'ar': 'عرض جميع الشركات', 'en': 'View All Companies' },
         'no_featured_companies': { 'ar': 'لا توجد شركات مميزة حالياً.', 'en': 'No featured companies currently.' },
         'signup_as_employer': { 'ar': 'التسجيل كصاحب عمل', 'en': 'Sign Up as an Employer' },
         'ready_to_connect': { 'ar': 'هل أنت مستعد للانطلاق؟', 'en': 'Ready to Launch Your Journey?' },
-        'join_hirly_today': { 'ar': 'انضم إلى مجتمع مهني متكامل في فلسطين، حيث تلتقي المهارات بالفرص. ابدأ رحلتك اليوم!', 'en': 'Join a comprehensive professional community in Palestine, where talent meets opportunity. Start your journey today!' },
+        'join_hirly_today': { 'ar': 'انضم إلى مجتمع مهني متكامل في فلسطين، حيث تلتقي المهارات بالفرص. ابدأ رحلتك اليوم!', 'en': 'Join a comprehensive professional community in Palestine, where skills meet opportunity. Start your journey today!' },
         'cta_label_pro': { 'ar': 'أريد تقديم خدماتي', 'en': 'I Want to Offer My Services' },
         'cta_label_employer': { 'ar': 'ابحث عن خبراء', 'en': 'Find Experts' },
         'i_need_work': { 'ar': 'ابدأ كمهني', 'en': 'Start as a Professional' },
@@ -126,7 +126,7 @@ if (typeof window.addTranslations === 'function') {
         'dashboard_freelancer_card_title': { 'ar': 'لوحة التحكم الخاصة بي', 'en': 'My Dashboard' },
         'dashboard_freelancer_card_desc': { 'ar': 'قوّي ملفك الشخصي وزد من فرص قبولك للعمل.', 'en': 'Strengthen your profile and increase your chances of getting hired.' },
         'post_job_card_title': { 'ar': 'انشر وظيفة جديدة', 'en': 'Post a New Job' },
-        'post_job_card_desc': { 'ar': 'ابحث عن أفضل المواهب لشركتك من خلال نشر وظيفة جديدة.', 'en': 'Find the best talent for your company by posting a new job.' },
+        'post_job_card_desc': { 'ar': 'ابحث عن أفضل المهنيين لشركتك من خلال نشر وظيفة جديدة.', 'en': 'Find the best professionals for your company by posting a new job.' },
         'discover_talent_card_title': { 'ar': 'اكتشف المهنيين', 'en': 'Discover Professionals' },
         'discover_talent_card_desc': { 'ar': 'تصفح ملفات أفضل المهنيين في فلسطين واكتشف محترفيك القادمين.', 'en': 'Browse the profiles of top professionals in Palestine and find your next expert.' },
         'dashboard_employer_card_title': { 'ar': 'لوحة التحكم الخاصة بي', 'en': 'My Dashboard' },
@@ -137,8 +137,8 @@ if (typeof window.addTranslations === 'function') {
         'loading_top_services': { 'ar': 'تحميل الخدمات المميزة...', 'en': 'Loading featured services...' },
         'no_featured_services': { 'ar': 'لا توجد خدمات مميزة حالياً.', 'en': 'No featured services currently.' },
         // === REDESIGNED HERO (2026) ===
-        'hero_toggle_work_btn': { 'ar': 'أريد العمل', 'en': 'I Want to Work' },
-        'hero_toggle_hire_btn': { 'ar': 'أريد توظيف', 'en': 'I Want to Hire' },
+        'hero_toggle_work_btn': { 'ar': 'ابحث عن عمل', 'en': 'Find work' },
+        'hero_toggle_hire_btn': { 'ar': 'ابحث عن مهنيين', 'en': 'Find professionals' },
         
         // Work Mode (Default)
         'hero_work_title': { 
@@ -184,33 +184,33 @@ if (typeof window.addTranslations === 'function') {
         'pill_marketing_spec': { 'ar': 'أخصائي تسويق', 'en': 'Marketing Specialist' },
         'pill_project_manager': { 'ar': 'مدير مشاريع', 'en': 'Project Manager' },
         // Stats
-        'stat_users': { 'ar': 'مستخدم مسجل', 'en': 'Registered Users' },
-        'stat_companies': { 'ar': 'شركة مسجلة', 'en': 'Registered Companies' },
-        'stat_active_jobs': { 'ar': 'وظيفة نشطة', 'en': 'Active Jobs' },
+        'stat_users': { 'ar': 'مستخدم', 'en': 'Users' },
+        'stat_companies': { 'ar': 'شركة', 'en': 'Companies' },
+        'stat_active_jobs': { 'ar': 'وظيفة', 'en': 'Jobs' },
         'stat_professions': { 'ar': 'تخصص مهني', 'en': 'Professions' },
         // Trusted by
         'trusted_label': { 'ar': 'موثوق من قِبَل الشركات والمؤسسات', 'en': 'TRUSTED BY COMPANIES & ORGANIZATIONS' },
         // Segments section
         'segments_eyebrow': { 'ar': 'من يستخدم هايرلي؟', 'en': 'Who is Hirly for?' },
-        'segments_title': { 'ar': 'منصة واحدة، ثلاثة عوالم', 'en': 'One Platform, Three Worlds' },
-        'segments_desc': { 'ar': 'سواء كنت تبحث عن محترف، أو تدير مؤسسة، أو تبني هويتك المهنية — هايرلي صُمّمت لك.', 'en': 'Whether you are looking for a professional, running an organization, or building your career — Hirly was made for you.' },
+        'segments_title': { 'ar': 'كيف يمكن أن تساعدك هايرلي؟', 'en': 'How can Hirly help?' },
+        'segments_desc': { 'ar': 'ابحث عن مهني لمشروعك، أو وظّف لفريقك، أو قدّم على وظيفة.', 'en': 'Find a professional for a project, hire for your team, or apply for a job.' },
         'seg_individuals_tag': { 'ar': 'للأفراد والفرق', 'en': 'For Individuals & Teams' },
-        'seg_individuals_title': { 'ar': 'احتاج محترفاً لفريقي أو مشروعي', 'en': 'I Need a Professional for My Team or Project' },
-        'seg_individuals_desc': { 'ar': 'ابحث عن مطور، مصمم، فني، أو أي متخصص تحتاجه — لمشروع سريع أو تعاون طويل الأمد، بدون تعقيدات.', 'en': 'Find a developer, designer, technician, or any specialist — for a quick project or long-term collaboration, without hassle.' },
+        'seg_individuals_title': { 'ar': 'أبحث عن مهني لمشروعي', 'en': 'I’m hiring for a project' },
+        'seg_individuals_desc': { 'ar': 'تصفّح نماذج الأعمال وتواصل مباشرة مع المهنيين لمناقشة مشروعك.', 'en': 'Browse portfolios and contact professionals directly to discuss your project.' },
         'seg_companies_tag': { 'ar': 'للشركات والمؤسسات', 'en': 'For Companies & Organizations' },
-        'seg_companies_title': { 'ar': 'وظّف بذكاء وإدارة متكاملة', 'en': 'Hire Smart with Full Management' },
-        'seg_companies_desc': { 'ar': 'أنشر وظائف، واستقبل طلبات، وأجرِ مقابلات بالذكاء الاصطناعي، وأدر كامل عملية التوظيف من لوحة تحكم واحدة.', 'en': 'Post jobs, receive applications, conduct AI-powered interviews, and manage the entire hiring process from one dashboard.' },
+        'seg_companies_title': { 'ar': 'أوظّف لشركتي', 'en': 'I’m hiring for a company' },
+        'seg_companies_desc': { 'ar': 'انشر وظيفة، وراجع الطلبات، وتابع المرشحين حتى المقابلة.', 'en': 'Post a job, review applications and keep track of interviews in one place.' },
         'seg_professionals_tag': { 'ar': 'للمهنيين', 'en': 'For Professionals' },
-        'seg_professionals_title': { 'ar': 'ابنِ هويتك المهنية الرقمية', 'en': 'Build Your Digital Professional Identity' },
-        'seg_professionals_desc': { 'ar': 'أنشئ ملفك الشخصي، أضف خدماتك، اشترك بالشبكة، واحصل على رابطك ورمز QR الخاص.', 'en': 'Create your profile, add your services, join the network, and get your personal link and QR code.' },
+        'seg_professionals_title': { 'ar': 'أبحث عن عمل', 'en': 'I’m looking for work' },
+        'seg_professionals_desc': { 'ar': 'أنشئ ملفك المهني، واعرض أعمالك، وقدّم على وظائف تناسب مهاراتك.', 'en': 'Build your profile, share your work and apply for jobs that match your skills.' },
         'seg_cta_learn_more': { 'ar': 'اكتشف المزيد', 'en': 'Learn more' },
         // Categories section
         'categories_eyebrow': { 'ar': 'تصفح حسب التخصص', 'en': 'Browse by Specialty' },
-        'categories_title': { 'ar': 'ابحث في كل المجالات', 'en': 'Search Across All Fields' },
+        'categories_title': { 'ar': 'ابحث عن مهنيين حسب التخصص', 'en': 'Find professionals by specialty' },
         'categories_see_all': { 'ar': 'عرض جميع التخصصات', 'en': 'View All Specialties' },
         // CTA Section
-        'cta_eyebrow': { 'ar': '🚀 ابدأ الآن مجاناً', 'en': '🚀 Start for Free Today' },
-        'cta_title': { 'ar': 'هايرلي — فرصتك القادمة على بُعد خطوة', 'en': 'Hirly — Your Next Opportunity is One Step Away' },
+        'cta_eyebrow': { 'ar': 'هايرلي — المنصة المهنية الفلسطينية', 'en': 'Hirly for professionals and employers' },
+        'cta_title': { 'ar': 'انضم إلى هايرلي', 'en': 'Join Hirly' },
         'cta_subtitle': { 'ar': 'سواء كنت تبحث أو تُوظّف أو تبني مسيرتك — هايرلي معك في كل خطوة.', 'en': 'Whether you are searching, hiring, or building your career — Hirly is with you every step of the way.' },
         'cta_create_account': { 'ar': 'إنشاء حساب مجاني', 'en': 'Create a Free Account' },
         'cta_browse_talent': { 'ar': 'تصفح المهنيين', 'en': 'Browse Professionals' }

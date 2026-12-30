@@ -63,10 +63,15 @@
     text-shadow: 0 2px 24px rgba(0,0,0,0.3);
 }
 
-.seg-hero-accent {
+.seg-hero .seg-hero-h1 > span:first-child {
+    color: #fff !important;
+    -webkit-text-fill-color: currentColor !important;
+}
+
+.seg-hero .seg-hero-h1 > .seg-hero-accent {
     color: #60a5fa;
     background: none;
-    -webkit-text-fill-color: initial;
+    -webkit-text-fill-color: currentColor;
     background-clip: initial;
 }
 
